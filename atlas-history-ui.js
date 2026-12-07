@@ -24,8 +24,10 @@ function renderReferenceResults(){
  const applicable=(cat==='all'||cat==='web')&&$('#device-filter').value==='all'&&$('#validation-filter').value==='all';
  const list=applicable?ATLAS_HISTORY.references.filter(r=>(r.name+' '+r.kind+' '+r.use+' 디자인 참고자료').toLowerCase().includes(q)):[];
  const external=applicable&&(IMPECCABLE.name+' '+IMPECCABLE.description+' 임페커블 '+IMPECCABLE.groups.flatMap(g=>g.commands.flat()).join(' ')).toLowerCase().includes(q);
- section.hidden=!list.length&&!external;
- section.innerHTML='<h2>외부 참고자료·미설치 스킬</h2><p>설치 문서 집계와 구분합니다. 아래 확인 범위는 이전 공개본에 남아 있던 당시 기록입니다.</p><div class="reference-grid">'+(external?'<button class="reference-card" data-impeccable><strong>Impeccable · 외부 스킬</strong><p>화면 진단과 디자인 명령24개</p><small>2026.11.06 README 검토 · 설치·실행 미확인</small></button>':'')+list.map(r=>'<a class="reference-card" href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(r.name)+'</strong><p>'+esc(r.use)+'</p><small>2026.10.22 기록 · '+esc(r.scope)+'</small></a>').join('')+'</div>';
+ const astryx=applicable&&astryxSearchText().includes(q);
+ section.hidden=!list.length&&!external&&!astryx;
+ section.innerHTML='<h2>외부 도구·참고자료·미설치 스킬</h2><p>설치 문서 집계와 구분합니다. 각 카드에 적힌 문서 확인 날짜와 범위를 참고하세요.</p><div class="reference-grid">'+(astryx?'<button class="reference-card" data-astryx><strong>Astryx · 외부 UI 라이브러리</strong><p>학생 목록·검색·입력·상세 화면에 쓸 다섯 묶음</p><small>2026.11.08 문서 검토 · 미설치 · React 베타</small></button>':'')+(external?'<button class="reference-card" data-impeccable><strong>Impeccable · 외부 스킬</strong><p>화면 진단과 디자인 명령24개</p><small>2026.11.06 README 검토 · 설치·실행 미확인</small></button>':'')+list.map(r=>'<a class="reference-card" href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(r.name)+'</strong><p>'+esc(r.use)+'</p><small>2026.10.22 기록 · '+esc(r.scope)+'</small></a>').join('')+'</div>';
+ section.querySelector('[data-astryx]')?.addEventListener('click',()=>showView('astryx'));
  section.querySelector('[data-impeccable]')?.addEventListener('click',openImpeccable);
 }
 

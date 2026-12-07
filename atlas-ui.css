@@ -88,3 +88,34 @@ html{scroll-padding-top:24px}
 .history-link{font-size:13px;line-height:1.8;color:var(--muted);margin:24px 0}.history-link a{text-decoration:underline;color:#543b8c;text-underline-offset:4px}
 @media(max-width:1180px){.reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.reference-grid{grid-template-columns:1fr}}
+
+/* External tools remain separate from installed skill evidence. */
+.external-shortcuts,.workflow-external{padding:18px 20px;border:1px solid #d4ccdf;border-radius:6px;background:#f6f4fa;margin:20px 0;font-size:14px;line-height:1.9}
+.external-shortcuts small{display:block;color:var(--muted)}
+.external-shortcuts a,.workflow-external a,.astryx-groups a{color:#543b8c;text-decoration:underline;text-underline-offset:3px}
+.workflow-external h2{margin-bottom:8px}.workflow-external p+p{margin-top:10px}
+.astryx-groups{display:grid;gap:14px;margin-top:14px}.astryx-groups section{padding:16px;background:#f6f4fa;border:1px solid var(--line);border-radius:6px;min-width:0}
+.astryx-groups h4{font-size:16px;margin:0 0 8px}.astryx-components{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.astryx-components code{font-size:12px;padding:2px 6px;border-radius:4px;background:#e9e3f2;overflow-wrap:anywhere}.astryx-groups a{display:inline-block;min-height:44px;padding-top:10px;font-size:13px}
+
+#intake-form,#intake-result{border:1px solid #d4ccdf;background:white;border-radius:8px;padding:clamp(16px,3vw,28px);margin-bottom:20px}
+#intake-form>label,#intake-result legend{display:block;font-weight:650;font-size:17px}
+#intake-request{display:block;box-sizing:border-box;width:100%;padding:12px 14px;margin:10px 0;min-height:90px;resize:vertical;border:1px solid #a79bb9;border-radius:5px;font:inherit;font-size:16px;color:var(--ink)}
+.intake-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.intake-controls small,#intake-result small{color:var(--muted);font-size:14px}
+#intake-result{border-top:3px solid var(--purple);overflow-wrap:anywhere}
+#intake-result h2,.intake-manual{font-size:21px;margin:0 0 12px}
+#intake-result h3{font-size:17px;margin:20px 0 8px}
+.intake-request-text{white-space:pre-wrap;color:var(--muted);margin-bottom:16px}
+#intake-result fieldset{border:0;padding:0;margin:0;min-width:0}
+#intake-result label{display:flex;gap:10px;align-items:start;min-height:44px;padding:8px 0;cursor:pointer;font-size:16px}
+#intake-result input{flex:none;margin-top:4px;accent-color:var(--purple);width:18px;height:18px}
+#intake-result label small{display:block}
+#intake-result summary{cursor:pointer;color:var(--purple);padding:10px 0;min-height:44px}
+.intake-progress{font-weight:650;color:#205e55;background:#e7f4ee;padding:10px 12px;margin:16px 0}
+.intake-skills{display:flex;gap:8px;flex-wrap:wrap}
+.intake-skills button{max-width:100%;overflow-wrap:anywhere}
+.intake-stages,.intake-stages ul{padding-left:1.5em}
+.intake-stages>li{padding:5px 0}
+#intake-export{margin-top:12px}
+.intake-manual{margin:28px 0 14px;font-size:18px}
+@media print{#intake-form,.intake-manual,#intake-result details,#intake-export{display:none!important}}
