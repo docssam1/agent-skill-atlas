@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {serve} from './preview-server.mjs';
-const require=createRequire(import.meta.url);
 await import('../atlas-current.js');
 const current=globalThis.ATLAS_CURRENT;
 const html=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
@@ -24,7 +22,7 @@ new vm.Script(await fs.readFile(new URL('../atlas-ui.js',import.meta.url),'utf8'
 const pw=process.env.PLAYWRIGHT_MODULE||'playwright';
 const {chromium}=await import(pw);
 const server=await serve();const url='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000},permissions:['clipboard-read','clipboard-write']});
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});const context=await browser.newContext({viewport:{width:1440,height:1000},permissions:['clipboard-read','clipboard-write']});
 const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 let checks=0;const check=async(name,fn)=>{await fn();checks++;console.log('PASS '+name);};
 const visible=selector=>page.locator(selector).isVisible();
@@ -36,21 +34,73 @@ await check('copy directive and local checklist persistence',async()=>{await pag
 await check('change task, browser back and deep link',async()=>{await page.locator('#workflow-reset').click();await page.locator('[data-workflow="offer"]').click();assert.ok((await page.locator('#workflow-plan').innerText()).includes('copywriting'));await page.goBack();assert.ok(await visible('#workflow-picker'));await page.goBack();assert.equal(await page.locator('#workflow-title').innerText(),'화면·동선 다듬기');await page.goto(url+'/#workflows/lesson');assert.equal(await page.locator('#workflow-title').innerText(),'수업·과정 설계하기');});
 await check('duplicate comparison and each original preserved',async()=>{await page.locator('#workflow-plan [data-skill="family:source-to-memory"]').click();assert.ok(await visible('#skill-dialog'));assert.equal(await page.locator('.copy-comparison article').count(),2);assert.ok((await page.locator('.copy-policy').innerText()).includes('AGENTS.md'));await page.locator('.copy-comparison button').first().click();assert.ok((await page.locator('#dialog-body').innerText()).includes('86줄'));await page.keyboard.press('Escape');assert.equal(await visible('#skill-dialog'),false);});
 await page.locator('[data-view="library"]').click();
-await check('new six registrations searchable, dates and evidence visible',async()=>{for(const name of current.registrations){await page.locator('#search').fill(name);assert.equal(await page.locator('.skill-card[data-skill="local-'+name+'"]').count(),1);}await page.locator('.skill-card[data-skill="local-gfield-skill-curator"]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('2026-11-08'));assert.ok((await page.locator('#dialog-body').innerText()).includes('Windows'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.skill-card').count(),204);assert.equal(await page.locator('#reviewed-count').innerText(),'43');});
-await check('device and validation filters never invent Windows state',async()=>{await page.locator('#device-filter').selectOption('mac-observed');assert.equal(await page.locator('.skill-card').count(),38);await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await page.locator('.skill-card').count(),0);await page.locator('#device-filter').selectOption('windows-unknown');assert.equal(await page.locator('.skill-card').count(),204);await page.locator('#device-filter').selectOption('all');await page.locator('#validation-filter').selectOption('scoped');assert.equal(await page.locator('.skill-card').count(),4);await page.locator('#validation-filter').selectOption('all');});
+await check('new six registrations searchable, dates and evidence visible',async()=>{for(const name of current.registrations){await page.locator('#search').fill(name);assert.equal(await page.locator('.skill-card[data-skill="local-'+name+'"]').count(),1);}await page.locator('.skill-card[data-skill="local-gfield-skill-curator"]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('2026-11-08'));assert.ok((await page.locator('#dialog-body').innerText()).includes('Windows'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.skill-card').count(),data.skills.length);assert.equal(await page.locator('#reviewed-count').innerText(),String(data.reviewed));});
+await check('device and validation filters never invent Windows state',async()=>{await page.locator('#device-filter').selectOption('mac-observed');assert.equal(await page.locator('.skill-card').count(),38);await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await page.locator('.skill-card').count(),0);await page.locator('#device-filter').selectOption('windows-unknown');assert.equal(await page.locator('.skill-card').count(),data.skills.length);await page.locator('#device-filter').selectOption('all');await page.locator('#validation-filter').selectOption('scoped');assert.equal(await page.locator('.skill-card').count(),4);await page.locator('#validation-filter').selectOption('all');});
 await check('existing views, priorities and download remain usable',async()=>{for(const name of ['overview','recommendations','areas','roadmap','library']){await page.locator(`[data-view="${name}"]`).click();assert.ok(await visible('#'+name));}await page.locator('[data-view="roadmap"]').click();await page.locator('[data-action]').first().click();const before=await page.evaluate(()=>localStorage.getItem('skill-atlas-priorities-v1'));await page.reload();assert.equal(await page.evaluate(()=>localStorage.getItem('skill-atlas-priorities-v1')),before);const downloadPromise=page.waitForEvent('download');await page.locator('#download-plan').click();assert.ok((await downloadPromise).suggestedFilename().includes('우선순위'));});
 await check('clipboard failure offers selectable text',async()=>{await page.goto(url+'/#workflows/ui');await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('test'))},configurable:true}));await page.locator('#copy-workflow').click();assert.ok(await visible('#workflow-copy-fallback'));assert.ok((await page.locator('#workflow-copy-fallback').inputValue()).includes('검수'));});
 await fs.mkdir(new URL('../output/',import.meta.url),{recursive:true});
 await check('desktop, 390px and 320px layout, modal and controls',async()=>{for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});await page.goto(url);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:new URL(`../output/atlas-${width}-picker.png`,import.meta.url).pathname,fullPage:true});await page.locator('[data-workflow="ui"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);for(const sel of ['#workflow-reset','#copy-workflow','#save-workflow'])assert.ok((await page.locator(sel).boundingBox()).height>=44);await page.screenshot({path:new URL(`../output/atlas-${width}-plan.png`,import.meta.url).pathname,fullPage:true});await page.locator('#workflow-plan [data-skill="local-ui-ux-pro-max"]').click();assert.ok(await visible('#skill-dialog'));assert.equal(await page.locator('#skill-dialog').evaluate(e=>e.scrollWidth>e.clientWidth),false);assert.ok((await page.locator('.dialog-close').boundingBox()).height>=44);await page.keyboard.press('Escape');await page.locator('[data-view="library"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}});
 await check('keyboard task activation and print state',async()=>{await page.goto(url);await page.locator('[data-workflow="paper"]').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#workflow-title').innerText(),'교재·모의고사 만들기');await page.emulateMedia({media:'print'});assert.equal(await visible('.workflow-actions'),false);assert.ok(await visible('#workflow-plan'));await page.emulateMedia({media:'screen'});});
 await check('preserved public records, references and Worker asset routes',async()=>{
- await page.goto(url+'/#impeccable');assert.ok(await visible('#skill-dialog'));await page.keyboard.press('Escape');await page.goto(url+'/#design-references');assert.ok(await visible('#atlas-reference-results'));await page.locator('#search').fill('Impeccable');assert.ok(await visible('[data-impeccable]'));await page.locator('[data-impeccable]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('24개'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.reference-card').count(),16);
+ await page.goto(url+'/#impeccable');assert.ok(await visible('#skill-dialog'));await page.keyboard.press('Escape');await page.goto(url+'/#design-references');assert.ok(await visible('#atlas-reference-results'));await page.locator('#search').fill('Impeccable');assert.ok(await visible('[data-impeccable]'));await page.locator('[data-impeccable]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('24개'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.reference-card').count(),17);
  await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await visible('#atlas-reference-results'),false);
  const history=JSON.parse((await fs.readFile(new URL('../atlas-history.js',import.meta.url),'utf8')).match(/const data=(.*?);root/)[1]);const crypto=await import('node:crypto');assert.equal(crypto.createHash('sha256').update(await fs.readFile(new URL('../references/previous-map-v9.html',import.meta.url))).digest('hex'),history.priorHtmlSha256);
  execFileSync(process.execPath,['build.mjs']);const worker=(await import('../dist/server/index.js')).default;
- for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/references/previous-map-v9.html']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
+ for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/atlas-pipeline.js','/atlas-astryx.js','/references/astryx-20261108.md','/references/previous-map-v9.html']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
  assert.equal((await worker.fetch(new Request('https://example.test/.git/config'))).status,404);assert.equal((await worker.fetch(new Request('https://example.test/',{method:'POST'}))).status,405);
 });
+await check('Sites Astryx and GitHub angle-mark records open in the same catalog',async()=>{
+ await page.goto(url+'/#astryx');
+ assert.equal(await page.locator('.astryx-groups section').count(),5);
+ await page.locator('[data-astryx-impeccable]').click();
+ assert.equal(await page.locator('#dialog-title').innerText(),'Impeccable');
+ await page.keyboard.press('Escape');
+ await page.locator('#category').selectOption('all');
+ await page.locator('#search').fill('gfield-angle-marks');
+ await page.locator('.skill-card').click();
+ assert.ok((await page.locator('#dialog-body').innerText()).includes('figure-kit.js'));
+ await page.keyboard.press('Escape');
+});
+await check('intake plans mixed work, keeps A4 constraints and exports the original request',async()=>{
+ await page.goto(url);
+ const request='황소 시험지 각호를 고쳐 A4 한 쪽에 4문항씩 인쇄하고 학부모 안내문을 써줘.';
+ await page.locator('#intake-request').fill(request);
+ await page.locator('#intake-form button').click();
+ assert.deepEqual(await page.locator('[data-route]:checked').evaluateAll(items=>items.map(e=>e.dataset.route)),['paper','notice']);
+ assert.ok((await page.locator('.intake-checks').innerText()).includes('한 쪽에 4문항씩'));
+ await page.getByRole('button',{name:'gfield-angle-marks',exact:true}).click();
+ assert.equal(await page.locator('#dialog-title').innerText(),'gfield-angle-marks');
+ await page.keyboard.press('Escape');
+ await page.locator('[data-route="notice"]').uncheck();
+ await page.locator('[data-intake-check]').first().check();
+ await page.reload();
+ assert.ok(await page.locator('[data-intake-check]').first().isChecked());
+ assert.equal(await page.locator('[data-route="notice"]').isChecked(),false);
+ const download=page.waitForEvent('download');await page.locator('#intake-export').click();
+ const file=await download;
+ const output=await fs.readFile(await file.path(),'utf8');
+ assert.ok(output.includes(request) && output.includes('[x]') && output.includes('gfield-angle-marks'));
+ const cli=JSON.parse(execFileSync(process.execPath,['route-task.mjs',request],{encoding:'utf8'}));
+ assert.deepEqual(cli.stages.map(stage=>stage.id),['paper','notice']);
+ for(const input of await page.locator('[data-intake-check]').all()) await input.check();
+ assert.ok((await page.locator('.intake-progress').innerText()).includes('검수 확인 완료'));
+ await page.setViewportSize({width:320,height:850});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+});
+await check('unknown work asks for a deliverable and allows a fresh manual decision',async()=>{
+ await page.locator('#intake-request').fill('이거 해줘 <b>123</b>');
+ assert.equal(await visible('#intake-result'),false);
+ await page.locator('#intake-form button').click();
+ assert.equal(await page.locator('[data-route]:checked').count(),0);
+ assert.equal(await page.locator('#intake-export').count(),0);
+ assert.equal(await page.locator('.intake-request-text b').count(),0);
+ await page.locator('[data-route="lesson"]').check();
+ assert.equal(await page.locator('[data-intake-check]:checked').count(),0);
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('수업·과정'));
+ await page.locator('#intake-request').fill('시험지를 고쳐 줘. 보고서는 제외');
+ await page.locator('#intake-form button').click();
+ assert.deepEqual(await page.locator('[data-route]:checked').evaluateAll(items=>items.map(e=>e.dataset.route)),['paper']);
+});
 assert.deepEqual(errors,[]);
-console.log(JSON.stringify({date:'2026-11-08',checks,counts:current.counts(data.skills),macNames:38,windows:'unknown',consoleErrors:errors.length}));
+console.log(JSON.stringify({date:new Date().toISOString().slice(0,10),checks,counts:current.counts(data.skills),macNames:38,windows:'unknown',consoleErrors:errors.length}));
 }finally{await browser.close();server.close();}
