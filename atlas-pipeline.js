@@ -1,10 +1,11 @@
 'use strict';
 
 // The six original workflows supply their own skills, steps and checks.
+const angleMarkTerms = ['각호', '각 표시', '각도 표시', '직각 표시'];
 const pipelineRules = {
   sources: ['인수인계', '판본 비교', '원본 찾', '원본을 찾', '자료 찾', '자료를 찾', '출처 찾', 'handoff'],
   lesson: ['수업 설계', '수업 계획', '수업안', '커리큘럼', '교육 과정', '수업 준비', '수업 활동', '지도안', '수업을 설계', '복습 계획'],
-  paper: ['문항', '문제은행', '시험지', '교재', '모의고사', '학습지', '각호', '각 표시', '오답노트', '정답지', '유사문제', '문제지'],
+  paper: ['문항', '문제은행', '시험지', '교재', '모의고사', '학습지', ...angleMarkTerms, '오답노트', '정답지', '유사문제', '문제지'],
   data: ['데이터 분석', '통계', '성적 분석', '정답률', '성취도 분석', '출석률', '대시보드', '집계', 'kpi'],
   media: ['강의 영상', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
   game: ['게임', '가상 실험', '3d', '시뮬레이션', '인터랙티브'],
@@ -32,7 +33,7 @@ const pipelineExtra = [
    checks:['원래 실패 사례와 기존 정상 흐름의 검사 결과를 함께 기록']}
 ];
 const pipelineFocus = [
-  {id:'paper', words:['각호','각 표시','각도 표시','직각 표시','gfield-angle-marks'], skill:'gfield-angle-marks',
+  {id:'paper', words:[...angleMarkTerms, 'gfield-angle-marks'], skill:'gfield-angle-marks',
    step:'각호의 중심과 양 끝점을 원본 그림의 꼭짓점·두 변에 맞춰 그리기', check:'각호의 방향과 각도 숫자가 변에 겹치지 않는지 확인'},
   {id:'paper', words:['도형','겨냥도','전개도'], skill:'gfield-geometry-layout-validator', check:'원본과 출력본의 선·꼭짓점·라벨 위치를 대조'},
   {id:'paper', words:['문제은행','유사문제','유사문항'], skill:'gfield-question-bank-build', check:'원문과 변형 문항의 정답을 각각 독립 검산'},
@@ -41,10 +42,53 @@ const pipelineFocus = [
   {id:'media', words:['판서','독쌤'], skill:'docssam-board-presenter'},
   {id:'game', words:['3d','threejs'], skill:'threejs'}
 ];
-function printChecks(text, id) {
-  if (id !== 'paper' || !containsTerm(text, 'a4')) return [];
-  const perPage = text.match(/(?:한\s*(?:쪽|페이지|장)|1\s*(?:쪽|페이지|장|p))\s*(?:에|당)?\s*(\d{1,2})\s*(?:문항|문제)/iu);
-  return [perPage ? 'A4 출력본에서 한 쪽에 '+perPage[1]+'문항씩 배치되는지 확인' : 'A4 출력본의 여백과 페이지 나눔 확인'];
+// A bare count elsewhere in the request can be a total, an exercise number or an example.
+const explicitPageCount = /(?:한\s*(?:쪽|페이지|장)|(?<![\d.])1\s*(?:쪽|페이지|장|p)|(?:페이지|쪽|장)\s*당)\s*(?:에|당|마다)?\s*([1-9]\d?)\s*(?:문항|문제)/giu;
+const excludedLayout = /^\s*(?:씩|으로|로)?\s*(?:은|는|이|을|를)?\s*(?:(?:배치|출력|인쇄)(?:을|를)?\s*)?(?:말고|아니라|아닌|제외|빼고|금지|하지\s*(?:마|말|않))/u;
+const shortPageCount = /(?<![\w-])a4\s*(?:에|용지에?)?\s*[/·:]?\s*([1-9]\d?)\s*(?:문항|문제)(?=\s*(?:씩|으로|로|(?:을|를)?\s*(?:배치|출력|인쇄)|[.,;!?)]|$))/giu;
+function pageCounts(text, pattern) {
+  const counts = new Set();
+  for (const match of text.matchAll(pattern)) {
+    const after = text.slice(match.index + match[0].length);
+    if (!excludedLayout.test(after)) {
+      counts.add(Number(match[1]));
+    }
+  }
+  return [...counts];
+}
+function getPrintLayout(text) {
+  if (!containsTerm(text, 'a4')) return undefined;
+  const explicit = pageCounts(text, explicitPageCount);
+  const counts = explicit.length ? explicit : pageCounts(text, shortPageCount);
+  return {paperSize:'A4', itemsPerPage:counts.length === 1 ? counts[0] : null,
+    ...(counts.length > 1 ? {candidateCounts:counts} : {})};
+}
+function layoutCheck(layout) {
+  if (layout.candidateCounts) return 'A4 출력본의 페이지당 문항 수를 원래 요청과 대조하여 확인';
+  if (layout.itemsPerPage) return 'A4 출력본에서 한 쪽에 '+layout.itemsPerPage+'문항씩 배치되는지 확인';
+  return 'A4 출력본의 여백과 페이지 나눔 확인';
+}
+
+// Retain the user's wording, including conditions, exceptions and prohibitions.
+// Keep a compound sentence together when splitting it would lose a qualifier.
+function extractConstraints(request) {
+  function isRequirement(clause) {
+    const text = clause.normalize('NFKC').replace(/\s+/gu,'');
+    const preservation = /(?:원문|원본|학생(?:의|별)?(?:학습|풀이|성적|답안)?기록)/u.test(text) &&
+      /보존|보전|보호|유지|그대로|건드리지|손대지|(?:훼손|변경|삭제)금지|(?:바꾸|변경하|수정하|삭제하|초기화하)지/u.test(text);
+    const verification = /독립(?:적으로|적|된)?(?:다시)?검산|독립(?:적으로)?계산|(?:별도(?:로)?|따로|다른방법으로)(?:다시)?검산/u.test(text);
+    const release = /병합|배포|머지/u.test(text) &&
+      /승인|허락|금지|보류|제외|없이|하지(?:마|말|않)|하지는(?:마|말)|하지못|안(?:함|돼)|하면안/u.test(text);
+    return preservation || verification || release;
+  }
+  const result = [];
+  for (const sentence of request.split(/(?<=[.!?。！？])\s+/u)) {
+    if (!isRequirement(sentence)) continue;
+    const parts = sentence.split(/[,，;；\n]+/u).map(part => part.trim()).filter(Boolean);
+    const independent = parts.every(isRequirement) && !/승인|허락|단,|경우|한해|제외하고/u.test(parts.slice(0,-1).join(' '));
+    result.push(...(independent ? parts : [sentence.trim()]));
+  }
+  return uniqueItems(result);
 }
 const pipelineTypes = () => [...ATLAS_CURRENT.tasks, ...pipelineExtra];
 const uniqueItems = items => [...new Set(items)];
@@ -89,10 +133,11 @@ function buildPipeline(request, selected, matches) {
   return Object.keys(pipelineRules).filter(id => selected.includes(id)).map(id => {
     const task = pipelineTypes().find(t => t.id === id);
     const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)));
-    return {...task,
+    const printLayout = id === 'paper' ? getPrintLayout(text) : undefined;
+    return {...task, ...(printLayout ? {printLayout} : {}),
       skills:uniqueItems([...focus.map(f => f.skill), ...(matches.find(m => m.id === id)?.skills || []), ...task.skills]),
       steps:uniqueItems([...task.steps, ...focus.flatMap(f => f.step ? [f.step] : [])]),
-      checks:uniqueItems([...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : [])])
+      checks:uniqueItems([...task.checks, ...(printLayout ? [layoutCheck(printLayout)] : []), ...focus.flatMap(f => f.check ? [f.check] : [])])
     };
   });
 }
@@ -106,15 +151,30 @@ function initPipeline() {
     if (saved && typeof saved.request === 'string' && saved.request.length <= input.maxLength &&
         Array.isArray(saved.selected) && Array.isArray(saved.checked)) {
       state = saved;
+      if (!saved.layoutRuleVersion) {
+        // v1 stored checks by position. A tick on the generic margins check
+        // cannot certify a newly recognized per-page count at that same position.
+        const text = state.request.normalize('NFKC').toLowerCase();
+        const current = getPrintLayout(text);
+        if (current) {
+          const previous = text.match(/(?:한\s*(?:쪽|페이지|장)|1\s*(?:쪽|페이지|장|p))\s*(?:에|당)?\s*(\d{1,2})\s*(?:문항|문제)/iu);
+          const oldLabel = previous ? 'A4 출력본에서 한 쪽에 '+previous[1]+'문항씩 배치되는지 확인' : 'A4 출력본의 여백과 페이지 나눔 확인';
+          if (layoutCheck(current) !== oldLabel) {
+            const layoutId = 'paper-'+ATLAS_CURRENT.tasks.find(t => t.id === 'paper').checks.length;
+            state.checked = state.checked.filter(id => id !== layoutId);
+          }
+        }
+      }
       input.value = state.request;
       matches = judgeRequest(state.request, DATA.skills);
     }
   } catch {}
-  function save() { try { sessionStorage.setItem(key, JSON.stringify(state)); } catch {} }
+  function save() { try { sessionStorage.setItem(key, JSON.stringify({...state, layoutRuleVersion:2})); } catch {} }
   function render() {
     result.hidden = !state.request;
     if (result.hidden) { result.replaceChildren(); return; }
     const plan = buildPipeline(state.request, state.selected, matches);
+    const constraints = extractConstraints(state.request);
     const types = pipelineTypes();
     const choices = (ids) => ids.map(id => {
       const task = types.find(t => t.id === id);
@@ -136,6 +196,7 @@ function initPipeline() {
       <fieldset><legend>${matched.length?'추천 작업 유형':'어떤 결과물이 필요한가요?'}</legend>
       ${matched.length ? choices(matched) : '<p>입력에서 작업 유형을 특정하기 어렵습니다. 결과물이나 수정할 부분을 덧붙이거나 아래에서 유형을 선택하세요.</p>'}
       ${matched.length ? '<details'+(others.some(id=>state.selected.includes(id))?' open':'')+'><summary>다른 유형 선택</summary>'+choices(others)+'</details>' : choices(others)}</fieldset>
+      ${constraints.length ? '<section class="intake-constraints"><h3>요청 조건</h3><ul>'+constraints.map(c => '<li>'+esc(c)+'</li>').join('')+'</ul></section>' : ''}
       ${progress}${plan.length ? `<h3>필요한 스킬</h3><div class="intake-skills">${skillButtons}</div><h3>실행 순서</h3><ol class="intake-stages">${plan.map(t=>'<li><strong>'+esc(t.title)+'</strong><ul>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></li>').join('')}</ol>
       <h3>검수 항목</h3><div class="intake-checks">${plan.map(t=>t.checks.map((s,i)=>`<label><input type="checkbox" data-intake-check="${t.id}-${i}" ${state.checked.includes(t.id+'-'+i)?'checked':''}><span>${esc(s)}</span></label>`).join('')).join('')}</div>
       <button class="atlas-secondary" type="button" id="intake-export">작업 지시문 저장</button>` : ''}`;
@@ -143,14 +204,14 @@ function initPipeline() {
     bindSkillButtons(result);
     result.querySelector('#intake-export')?.addEventListener('click', () => {
       const lines = plan.flatMap(t => [t.title, '필요한 스킬 · '+t.skills.join(', '), ...t.steps.map((s,i)=>(i+1)+'. '+s), ...t.checks.map((s,i)=>(state.checked.includes(t.id+'-'+i)?'[x] ':'[ ] ')+s), '']);
-      saveText('스킬지도-작업지시문.txt', ['작업 요청',state.request,'',...lines].join('\n'));
+      saveText('스킬지도-작업지시문.txt', ['작업 요청',state.request,'',...(constraints.length ? ['요청 조건',...constraints,''] : []),...lines].join('\n'));
     });
   }
   form.addEventListener('submit', e => {
     e.preventDefault();
-    const request = input.value.trim();
-    if (!request) { input.setCustomValidity('판단할 작업을 입력해 주세요.'); input.reportValidity(); return; }
-    if (request !== state.request) {
+    const request = input.value;
+    if (!request.trim()) { input.setCustomValidity('판단할 작업을 입력해 주세요.'); input.reportValidity(); return; }
+    if (request !== state.request || !state.selected.length) {
       matches = judgeRequest(request, DATA.skills);
       state = {request, selected:matches.map(m=>m.id), checked:[]};
     }
@@ -158,7 +219,7 @@ function initPipeline() {
   });
   input.addEventListener('input', () => {
     input.setCustomValidity('');
-    result.hidden = input.value.trim() !== state.request || !state.request;
+    result.hidden = input.value !== state.request || !state.request;
   });
   result.addEventListener('change', e => {
     const control = e.target;
@@ -179,4 +240,4 @@ function initPipeline() {
 }
 
 // The GitHub command and browser use the same routing and plan builder.
-globalThis.ATLAS_PIPELINE = {judgeRequest, buildPipeline};
+globalThis.ATLAS_PIPELINE = {judgeRequest, buildPipeline, extractConstraints};

@@ -38,7 +38,7 @@ node tests/preview-server.mjs
 
 ## 검증
 
-Node.js와 기존 Playwright/Chromium이 있는 환경에서 실행합니다.
+분류·조건 추출 및 CLI 회귀검사는 `node --test tests/task-routing.test.mjs`로 실행합니다. 화면과 다운로드까지 검사할 때는 Playwright와 Chromium이 필요합니다.
 
 ```sh
 PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node tests/verify.mjs
@@ -50,7 +50,7 @@ PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node tests/verify.mjs
 
 ## GitHub 작업에서 호출
 
-같은 분류 규칙을 명령줄에서도 사용할 수 있습니다. 요청을 인수 또는 표준 입력으로 전달하면 판단 근거, 추천 스킬, 실행 단계와 검수 항목을 JSON으로 반환합니다. 결과의 `status`는 계획이 있으면 `planned`, 유형을 확인해야 하면 `needs_clarification`입니다.
+같은 분류 규칙을 명령줄에서도 사용할 수 있습니다. 요청을 인수 또는 표준 입력으로 전달하면 판단 근거, 추천 스킬, 실행 단계와 검수 항목을 JSON으로 반환합니다. `request`에는 입력 원문을, `constraints`에는 보존·검산·배포 제한 등 인식한 요구 문구를 담습니다. 웹 화면과 내려받은 지시문에도 같은 조건이 표시됩니다. A4 교재 단계의 `printLayout.itemsPerPage`에는 인식한 페이지당 문항 수가 들어가며, 미지정 또는 모호한 수량은 `null`입니다. 결과의 `status`는 계획이 있으면 `planned`, 유형을 확인해야 하면 `needs_clarification`입니다.
 
 ```sh
 node route-task.mjs "황소 시험지 각호를 고치고 A4 한 쪽에 4문항씩 배치해 줘"

@@ -101,6 +101,35 @@ await check('unknown work asks for a deliverable and allows a fresh manual decis
  await page.locator('#intake-form button').click();
  assert.deepEqual(await page.locator('[data-route]:checked').evaluateAll(items=>items.map(e=>e.dataset.route)),['paper']);
 });
+await check('Korean intake constraints reach the saved directive and CLI unchanged', async () => {
+  await page.goto(url);
+  const clauses = ['원문 보존', '학생 기록 유지', '독립 검산', '승인 없이 병합·배포하지 마.'];
+  const request = '황소 각도 표시 수정해 줘. '+clauses.join(', ');
+  await page.locator('#intake-request').fill(request);
+  await page.locator('#intake-form button').click();
+  assert.ok(await page.locator('[data-route="paper"]').isChecked());
+  assert.ok(await page.getByRole('button',{name:'gfield-angle-marks',exact:true}).isVisible());
+  const cli = JSON.parse(execFileSync(process.execPath, ['route-task.mjs',request], {encoding:'utf8'}));
+  assert.deepEqual(await page.locator('.intake-constraints li').allTextContents(), clauses);
+  assert.deepEqual(cli.constraints, clauses);
+  const download = page.waitForEvent('download');
+  await page.locator('#intake-export').click();
+  const directive = await fs.readFile(await (await download).path(), 'utf8');
+  assert.ok(directive.includes(['작업 요청',request,'','요청 조건',...clauses,''].join('\n')));
+});
+await check('saved v1 margins check cannot certify a new count, other checks survive reload', async () => {
+  const request = '황소 시험지 A4 4문항으로 출력해 줘';
+  await page.evaluate(request => {
+    sessionStorage.setItem('atlas-pipeline-tab-v1', JSON.stringify({request,selected:['paper'],checked:['paper-0','paper-3']}));
+  }, request);
+  await page.reload();
+  const count = page.getByLabel('A4 출력본에서 한 쪽에 4문항씩 배치되는지 확인');
+  assert.ok(await page.locator('[data-intake-check="paper-0"]').isChecked());
+  assert.equal(await count.isChecked(), false);
+  await count.check();
+  await page.reload();
+  assert.ok(await count.isChecked());
+});
 assert.deepEqual(errors,[]);
 console.log(JSON.stringify({date:new Date().toISOString().slice(0,10),checks,counts:current.counts(data.skills),macNames:38,windows:'unknown',consoleErrors:errors.length}));
 }finally{await browser.close();server.close();}
