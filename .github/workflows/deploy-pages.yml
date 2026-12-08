@@ -1,0 +1,49 @@
+name: Deploy static skill atlas to GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'atlas-*.js'
+      - 'atlas-ui.css'
+      - 'references/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: skill-atlas-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Stage the public HTML, scripts, styles, and references
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site/references
+          cp index.html atlas-current.js atlas-ui.js atlas-pipeline.js atlas-ui.css \
+            atlas-history.js atlas-history-ui.js atlas-astryx.js _site/
+          cp references/previous-map-v9.html references/ui-ux-reference-guide.md \
+            references/integration-20261022.md references/impeccable-20261106.md \
+            references/astryx-20261108.md _site/references/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
