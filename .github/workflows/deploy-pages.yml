@@ -36,10 +36,10 @@ jobs:
           set -euo pipefail
           mkdir -p _site/references
           cp index.html atlas-current.js atlas-ui.js atlas-pipeline.js atlas-ui.css \
-            atlas-history.js atlas-history-ui.js atlas-astryx.js _site/
+            atlas-history.js atlas-history-ui.js atlas-astryx.js atlas-design-plugins.js _site/
           cp references/previous-map-v9.html references/ui-ux-reference-guide.md \
             references/integration-20261022.md references/impeccable-20261106.md \
-            references/astryx-20261108.md _site/references/
+            references/astryx-20261108.md references/design-plugins-20261223.md _site/references/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:

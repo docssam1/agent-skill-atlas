@@ -27,6 +27,7 @@ node tests/preview-server.mjs
 - `index.html`: 기존 목록·비교·근거와 화면 진입점
 - `atlas-pipeline.js`: 작업 분류 규칙, 복합 작업의 실행 순서, 스킬 근거 연결과 검수 상태
 - `atlas-astryx.js`: Sites 11판에서 가져온 Astryx 외부 UI 도구 검토
+- `atlas-design-plugins.js`: Unslop·Hallmark·Hairline·21st의 쓰임·판정·설치 명령(`#design-plugins`)
 - `atlas-current.js`: 이번 등록, 파일 관측, 범위가 있는 검수 기록, 작업별 절차
 - `atlas-ui.js` / `atlas-ui.css`: 작업 선택·상태·사본 비교 화면
 - `atlas-history.js` / `atlas-history-ui.js`: 기존 공개본의 추가 스킬 근거·디자인 참고자료·미설치 외부 스킬
@@ -46,7 +47,7 @@ PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node tests/verify.mjs
 
 등록 집계, 기존 195문서·출처 보존, 기기·검수 필터, 작업 전환·뒤로가기·직접 주소, 복사·대체 복사, 체크 메모, 사본 비교, 기존 메뉴·저장, 1440/390/320px 화면과 키보드·인쇄 상태를 확인합니다. 스크린샷과 로그는 `output/`에 생성되며 Git에는 포함하지 않습니다.
 
-기존 공개본에서 Taste 2개와 gfield-clarify 1개의 당시 기록을 회수했습니다. 이 세 문서를 포함해 205문서·204종이며 디자인 참고자료 15곳과 외부 도구 Astryx·Impeccable은 집계에서 제외합니다. 이 기록 회수는 새 설치가 아닙니다.
+기존 공개본에서 Taste 2개와 gfield-clarify 1개의 당시 기록을 회수했습니다. 이 세 문서를 포함해 205문서·204종이며 디자인 참고자료 15곳과 외부 도구 Astryx·Impeccable·디자인 플러그인 4개는 집계에서 제외합니다. 이 기록 회수는 새 설치가 아닙니다.
 
 ## GitHub 작업에서 호출
 

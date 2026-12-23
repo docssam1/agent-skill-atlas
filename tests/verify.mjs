@@ -42,11 +42,11 @@ await fs.mkdir(new URL('../output/',import.meta.url),{recursive:true});
 await check('desktop, 390px and 320px layout, modal and controls',async()=>{for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});await page.goto(url);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:new URL(`../output/atlas-${width}-picker.png`,import.meta.url).pathname,fullPage:true});await page.locator('[data-workflow="ui"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);for(const sel of ['#workflow-reset','#copy-workflow','#save-workflow'])assert.ok((await page.locator(sel).boundingBox()).height>=44);await page.screenshot({path:new URL(`../output/atlas-${width}-plan.png`,import.meta.url).pathname,fullPage:true});await page.locator('#workflow-plan [data-skill="local-ui-ux-pro-max"]').click();assert.ok(await visible('#skill-dialog'));assert.equal(await page.locator('#skill-dialog').evaluate(e=>e.scrollWidth>e.clientWidth),false);assert.ok((await page.locator('.dialog-close').boundingBox()).height>=44);await page.keyboard.press('Escape');await page.locator('[data-view="library"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}});
 await check('keyboard task activation and print state',async()=>{await page.goto(url);await page.locator('[data-workflow="paper"]').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#workflow-title').innerText(),'교재·모의고사 만들기');await page.emulateMedia({media:'print'});assert.equal(await visible('.workflow-actions'),false);assert.ok(await visible('#workflow-plan'));await page.emulateMedia({media:'screen'});});
 await check('preserved public records, references and Worker asset routes',async()=>{
- await page.goto(url+'/#impeccable');assert.ok(await visible('#skill-dialog'));await page.keyboard.press('Escape');await page.goto(url+'/#design-references');assert.ok(await visible('#atlas-reference-results'));await page.locator('#search').fill('Impeccable');assert.ok(await visible('[data-impeccable]'));await page.locator('[data-impeccable]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('24개'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.reference-card').count(),17);
+ await page.goto(url+'/#impeccable');assert.ok(await visible('#skill-dialog'));await page.keyboard.press('Escape');await page.goto(url+'/#design-references');assert.ok(await visible('#atlas-reference-results'));await page.locator('#search').fill('Impeccable');assert.ok(await visible('[data-impeccable]'));await page.locator('[data-impeccable]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('24개'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.reference-card').count(),18);
  await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await visible('#atlas-reference-results'),false);
  const history=JSON.parse((await fs.readFile(new URL('../atlas-history.js',import.meta.url),'utf8')).match(/const data=(.*?);root/)[1]);const crypto=await import('node:crypto');assert.equal(crypto.createHash('sha256').update(await fs.readFile(new URL('../references/previous-map-v9.html',import.meta.url))).digest('hex'),history.priorHtmlSha256);
  execFileSync(process.execPath,['build.mjs']);const worker=(await import('../dist/server/index.js')).default;
- for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/atlas-pipeline.js','/atlas-astryx.js','/references/astryx-20261108.md','/references/previous-map-v9.html']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
+ for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/atlas-pipeline.js','/atlas-astryx.js','/references/astryx-20261108.md','/atlas-design-plugins.js','/references/design-plugins-20261223.md','/references/previous-map-v9.html']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
  assert.equal((await worker.fetch(new Request('https://example.test/.git/config'))).status,404);assert.equal((await worker.fetch(new Request('https://example.test/',{method:'POST'}))).status,405);
 });
 await check('Sites Astryx and GitHub angle-mark records open in the same catalog',async()=>{
@@ -59,6 +59,22 @@ await check('Sites Astryx and GitHub angle-mark records open in the same catalog
  await page.locator('#search').fill('gfield-angle-marks');
  await page.locator('.skill-card').click();
  assert.ok((await page.locator('#dialog-body').innerText()).includes('figure-kit.js'));
+ await page.keyboard.press('Escape');
+});
+await check('design plugin records open by address and by search',async()=>{
+ await page.goto(url+'/#design-plugins');
+ assert.equal(await page.locator('[data-plugin]').count(),4);
+ assert.ok((await page.locator('#dialog-body').innerText()).includes('claude plugin install unslop --marketplace heydamir/unslop'));
+ await page.locator('[data-plugins-astryx]').click();
+ assert.ok((await page.locator('#dialog-title').innerText()).includes('Astryx'));
+ await page.keyboard.press('Escape');
+ await page.locator('#search').fill('hallmark');
+ await page.locator('[data-design-plugins]').click();
+ await page.setViewportSize({width:320,height:850});
+ assert.equal(await page.locator('#skill-dialog').evaluate(e=>e.scrollWidth>e.clientWidth),false);
+ await page.setViewportSize({width:390,height:850});
+ await page.screenshot({path:new URL('../output/atlas-390-design-plugins.png',import.meta.url).pathname});
+ await page.setViewportSize({width:1440,height:1000});
  await page.keyboard.press('Escape');
 });
 await check('intake plans mixed work, keeps A4 constraints and exports the original request',async()=>{
