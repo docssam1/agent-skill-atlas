@@ -6,7 +6,7 @@ const pipelineRules = {
   lesson: ['수업 설계', '수업 계획', '수업안', '커리큘럼', '교육 과정', '수업 준비', '수업 활동', '지도안', '수업을 설계', '복습 계획'],
   paper: ['문항', '문제은행', '시험지', '교재', '모의고사', '학습지', '각호', '각 표시', '오답노트', '정답지', '유사문제', '문제지'],
   data: ['데이터 분석', '통계', '성적 분석', '정답률', '성취도 분석', '출석률', '대시보드', '집계', 'kpi'],
-  media: ['강의 영상', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
+  media: ['실사 아바타', '실사 영상', '말하는 사진', '립싱크', 'ltx', '독쌤 아바타', '강의 영상', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
   game: ['게임', '가상 실험', '3d', '시뮬레이션', '인터랙티브'],
   ui: ['화면', '버튼', '모바일', '접근성', '레이아웃', '웹사이트', '웹페이지', '홈페이지', '사이트 디자인', 'ui', 'ux'],
   engineering: ['버그', '코드 수정', '코드 리뷰', '회귀검사', '회귀 테스트', '빌드 오류', '배포 실패', '디버깅', '테스트 실패', '오류 수정', '오류를 수정', '파이프라인', '파이프 라인', 'ci 실패'],
@@ -36,6 +36,8 @@ const pipelineFocus = [
    step:'각호의 중심과 양 끝점을 원본 그림의 꼭짓점·두 변에 맞춰 그리기', check:'각호의 방향과 각도 숫자가 변에 겹치지 않는지 확인'},
   {id:'paper', words:['도형','겨냥도','전개도'], skill:'gfield-geometry-layout-validator', check:'원본과 출력본의 선·꼭짓점·라벨 위치를 대조'},
   {id:'paper', words:['문제은행','유사문제','유사문항'], skill:'gfield-question-bank-build', check:'원문과 변형 문항의 정답을 각각 독립 검산'},
+  {id:'media', words:['실사 아바타','실사 영상','말하는 사진','립싱크','ltx','독쌤 아바타','gfield-real-avatar-video'], skill:'gfield-real-avatar-video',
+   step:'승인된 원본 사진과 한국어 녹음 또는 로컬 OmniVoice를 사용하여 외장 SSD에서 순수 LTX 단일 이미지 A2V 4–5초 시험. 얼굴 겹침·강한 다중 참조 제외.', check:'음성 대본·해시, 시작/중간/끝의 얼굴·손·입·옷·배경·가짜 자막 확인. 직접 재생 후 승인; 원본과 비공개 자료 보존.'},
   {id:'media', words:['이미지','일러스트','캐릭터'], skill:'imagegen'},
   {id:'media', words:['음성','녹음','내레이션','나레이션','tts'], skill:'elevenlabs-tts', check:'대본과 음성의 발음·누락을 대조'},
   {id:'media', words:['판서','독쌤'], skill:'docssam-board-presenter'},
@@ -88,7 +90,8 @@ function buildPipeline(request, selected, matches) {
   // Keep source review before production and reports after their inputs are ready.
   return Object.keys(pipelineRules).filter(id => selected.includes(id)).map(id => {
     const task = pipelineTypes().find(t => t.id === id);
-    const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)));
+    const avatarMode = id === 'media' && pipelineFocus.find(f => f.skill === 'gfield-real-avatar-video').words.some(w => containsTerm(text,w));
+    const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)) && (!avatarMode || (f.skill !== 'elevenlabs-tts' && (f.skill !== 'docssam-board-presenter' || containsTerm(text,'판서')))));
     return {...task,
       skills:uniqueItems([...focus.map(f => f.skill), ...(matches.find(m => m.id === id)?.skills || []), ...task.skills]),
       steps:uniqueItems([...task.steps, ...focus.flatMap(f => f.step ? [f.step] : [])]),
