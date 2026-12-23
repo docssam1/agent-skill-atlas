@@ -42,7 +42,7 @@ await fs.mkdir(new URL('../output/',import.meta.url),{recursive:true});
 await check('desktop, 390px and 320px layout, modal and controls',async()=>{for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});await page.goto(url);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:new URL(`../output/atlas-${width}-picker.png`,import.meta.url).pathname,fullPage:true});await page.locator('[data-workflow="ui"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);for(const sel of ['#workflow-reset','#copy-workflow','#save-workflow'])assert.ok((await page.locator(sel).boundingBox()).height>=44);await page.screenshot({path:new URL(`../output/atlas-${width}-plan.png`,import.meta.url).pathname,fullPage:true});await page.locator('#workflow-plan [data-skill="local-ui-ux-pro-max"]').click();assert.ok(await visible('#skill-dialog'));assert.equal(await page.locator('#skill-dialog').evaluate(e=>e.scrollWidth>e.clientWidth),false);assert.ok((await page.locator('.dialog-close').boundingBox()).height>=44);await page.keyboard.press('Escape');await page.locator('[data-view="library"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}});
 await check('keyboard task activation and print state',async()=>{await page.goto(url);await page.locator('[data-workflow="paper"]').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#workflow-title').innerText(),'교재·모의고사 만들기');await page.emulateMedia({media:'print'});assert.equal(await visible('.workflow-actions'),false);assert.ok(await visible('#workflow-plan'));await page.emulateMedia({media:'screen'});});
 await check('preserved public records, references and Worker asset routes',async()=>{
- await page.goto(url+'/#impeccable');assert.ok(await visible('#skill-dialog'));await page.keyboard.press('Escape');await page.goto(url+'/#design-references');assert.ok(await visible('#atlas-reference-results'));await page.locator('#search').fill('Impeccable');assert.ok(await visible('[data-impeccable]'));await page.locator('[data-impeccable]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('24개'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.reference-card').count(),17);
+ await page.goto(url+'/#impeccable');assert.ok(await visible('#skill-dialog'));await page.keyboard.press('Escape');await page.goto(url+'/#design-references');assert.ok(await visible('#atlas-reference-results'));await page.locator('#search').fill('Impeccable');assert.ok(await visible('[data-impeccable]'));await page.locator('[data-impeccable]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('24개'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.reference-card').count(),21);
  await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await visible('#atlas-reference-results'),false);
  const history=JSON.parse((await fs.readFile(new URL('../atlas-history.js',import.meta.url),'utf8')).match(/const data=(.*?);root/)[1]);const crypto=await import('node:crypto');assert.equal(crypto.createHash('sha256').update(await fs.readFile(new URL('../references/previous-map-v9.html',import.meta.url))).digest('hex'),history.priorHtmlSha256);
  execFileSync(process.execPath,['build.mjs']);const worker=(await import('../dist/server/index.js')).default;
@@ -100,6 +100,49 @@ await check('unknown work asks for a deliverable and allows a fresh manual decis
  await page.locator('#intake-request').fill('시험지를 고쳐 줘. 보고서는 제외');
  await page.locator('#intake-form button').click();
  assert.deepEqual(await page.locator('[data-route]:checked').evaluateAll(items=>items.map(e=>e.dataset.route)),['paper']);
+});
+await check('external design catalog has four new candidates and ordered routing without claiming installations',async()=>{
+ await page.goto(url+'/#design-references');
+ for (const name of ['Hallmark','21st','Hairline','Unslop']){
+   await page.locator('#search').fill(name);
+   assert.equal(await page.locator('[data-design-tool="'+name+'"]').count(),1);
+   assert.ok((await page.locator('[data-design-tool="'+name+'"]').innerText()).includes('Mac Codex 2026.12.23'));
+   assert.ok((await page.locator('[data-design-tool="'+name+'"]').innerText()).includes('Windows 설치·실행 미확인'));
+ }
+ await page.locator('#search').fill('Astryx');
+ assert.equal(await page.locator('[data-astryx]').count(),1);
+ await page.locator('#search').fill('Impeccable');
+ assert.equal(await page.locator('[data-impeccable]').count(),1);
+ await page.goto(url);
+ const request='새 React 웹사이트 화면 디자인 초안 만들어. 관리 화면 검색 컴포넌트 21st, Hairline 선 그림도 사용하고 Unslop으로 디자인 검수.';
+ const cli=JSON.parse(execFileSync(process.execPath,['route-task.mjs',request],{encoding:'utf8'}));
+ const stage=cli.stages.find(s=>s.id==='ui');
+ assert.deepEqual(stage.externalTools.map(x=>x.name),['Hallmark','21st','Astryx','Hairline','Unslop']);
+ assert.ok(stage.steps.findIndex(s=>s.includes('Hallmark')) < stage.steps.findIndex(s=>s.includes('21st')));
+ assert.ok(stage.steps.findIndex(s=>s.includes('구현')) < stage.steps.findIndex(s=>s.includes('Unslop')));
+ assert.ok(stage.checks.some(s=>s.includes('채점')&&s.includes('A4')));
+ assert.ok(stage.checks.some(s=>s.includes('320px')));
+ await page.locator('#intake-request').fill(request);await page.locator('#intake-form button').click();
+ assert.ok((await page.locator('#intake-result').innerText()).includes('외부 디자인 도구'));
+ for (const name of ['Hallmark','21st','Astryx','Hairline','Unslop']) assert.ok((await page.locator('#intake-result').innerText()).includes(name));
+ const download=page.waitForEvent('download');await page.locator('#intake-export').click();
+ assert.ok((await fs.readFile(await (await download).path(),'utf8')).includes('외부 도구 (기기별 확인)'));
+ await page.setViewportSize({width:320,height:850});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ const route=req=>JSON.parse(execFileSync(process.execPath,['route-task.mjs',req],{encoding:'utf8'}));
+ assert.deepEqual(route('황소 시험지 각호를 고쳐 A4 한 쪽에 4문항씩 인쇄해 줘.').stages.flatMap(s=>s.externalTools),[]);
+ assert.deepEqual(route('hairline-create').stages[0].externalTools.map(x=>x.name),['Hairline']);
+ assert.deepEqual(route('새 화면 디자인 초안. Hallmark 말고, Unslop으로 점검해 줘.').stages[0].externalTools.map(x=>x.name),['Unslop']);
+ assert.deepEqual(route('화면 개선은 Impeccable로 검수해 줘.').stages[0].externalTools.map(x=>x.name),['Impeccable']);
+ const hall=req=>route(req).stages.find(s=>s.id==='ui').externalTools.find(t=>t.name==='Hallmark');
+ assert.equal(hall('기존 지필드 로드맵 화면을 Hallmark로 다시 디자인해줘').mode,'audit-only');
+ assert.match(hall('lete-on 황소 새 화면 디자인 초안').use,/테마·레이아웃 변경은 하지 않습니다/);
+ assert.equal(hall('지필드와 무관한 별도 독립 페이지에 새 디자인 시안 만들어줘').mode,'creative-design');
+ assert.equal(hall('Hallmark').mode,'audit-only');
+ assert.ok(route('기존 지필드 로드맵 화면을 Hallmark로 다시 디자인해줘').stages[0].steps.every(s=>!s.includes('보존하며 구현')));
+ assert.equal(hall('지필드 웹사이트 기존 화면에 Hallmark를 적용하고 검사만 해줘').mode,'audit-only');
+ assert.ok(stage.externalTools.find(t=>t.name==='21st').deviceStatus.includes('Unknown'));
+ assert.ok(stage.externalTools.find(t=>t.name==='Astryx').deviceStatus.includes('0.7.33'));
+ assert.ok(stage.externalTools.find(t=>t.name==='Hairline').deviceStatus.includes('hairline-adopt'));
 });
 assert.deepEqual(errors,[]);
 console.log(JSON.stringify({date:new Date().toISOString().slice(0,10),checks,counts:current.counts(data.skills),macNames:38,windows:'unknown',consoleErrors:errors.length}));

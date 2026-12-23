@@ -1,5 +1,39 @@
 'use strict';
 
+// External design tools are candidates, not entries in the installed-skill inventory.
+// Official READMEs checked 2026-12-23; runtime/installation status is device-specific.
+const atlasDesignTools = [
+  {name:'Hallmark',aliases:['hallmark','홀마크'],kind:'Codex 디자인 스킬',phase:'설계 / 검사',deviceStatus:'Mac Codex 2026.12.23 Hallmark 스킬 설치 파일 확인',source:'https://github.com/nutlope/hallmark',use:'새 화면의 시각 방향·정보 위계·레이아웃을 먼저 설계합니다.',limit:'기존 지필드·lete-on 화면은 기본적으로 sloplint 검사만 합니다. 기존 테마·화면을 재구성하지 않습니다. 독립된 새 페이지에서 명시적으로 새 디자인을 요청한 경우에만 시안을 만들며 참조 이미지의 라이선스를 확인합니다.',setup:'Codex: npx skills add nutlope/hallmark -g --agent codex'},
+  {name:'21st',aliases:['21st','21st.dev','21st mcp'],kind:'Codex 플러그인 / MCP',phase:'부품 보강',deviceStatus:'Mac Codex 2026.12.23 플러그인 v0.6.2 활성화 확인 · MCP 인증 상태 Unknown (실제 연결 미검증)',source:'https://github.com/21st-dev/codex-plugin',use:'필요한 UI 부품·테마를 검색하고 기존 기술 스택에 맞춰 검토합니다.',limit:'계정 OAuth·사용량·라이선스·외부 전송 범위를 먼저 확인합니다. 학생 자료를 검색 요청에 보내지 않습니다.',setup:'Codex: codex plugin marketplace add 21st-dev/codex-plugin → codex plugin add 21st@21st'},
+  {name:'Astryx',aliases:['astryx','아스트릭스','아스트릭'],kind:'React UI 라이브러리 / Codex 플러그인',phase:'부품 보강',deviceStatus:'Mac Codex 2026.12.23 Astryx 스킬 설치 파일 확인 · CLI/Core 0.7.33 component Button --json 성공. 기존 프로젝트 적용 미확인',source:'https://github.com/meta/astryx',use:'React 19+ 관리 화면에서 표·검색·입력 부품을 선택합니다.',limit:'기존 비React 화면을 전환하지 않습니다. CLI init의 작업 지침 변경을 별도 확인합니다.',setup:'Codex: meta/astryx 공식 플러그인·CLI 지원; React 19+ 프로젝트에서 필요한 @astryxdesign/core·테마·peer 의존성만 적용'},
+  {name:'Hairline',aliases:['hairline','헤어라인','hairline-create','hairline-adopt'],kind:'프로젝트 그래픽 라이브러리 / Codex 스킬',phase:'선택 효과',deviceStatus:'Mac Codex 2026.12.23 hairline-create·hairline-adopt 스킬 설치 파일 확인 · npm 라이브러리 프로젝트 적용 미확인',source:'https://github.com/lucasmarkes/hairline',use:'장식용 상호작용 선 그림, 아이콘·도형의 모션을 필요한 곳에만 구현합니다.',limit:'수학 도형·필수 3D·원본 그림을 대신하지 않습니다. 터치·움직임 줄이기·인쇄에서 핵심 정보가 유지되어야 합니다.',setup:'선 그림 라이브러리: npm i @lucasmarkes/hairline; 스킬: npx skills add lucasmarkes/hairline'},
+  {name:'Unslop',aliases:['unslop','언슬롭'],kind:'Codex 디자인 검토 스킬',phase:'디자인 검수',deviceStatus:'Mac Codex 2026.12.23 Unslop 스킬 설치 파일 확인',source:'https://github.com/heydamir/unslop',use:'AI처럼 보이는 반복 패턴을 먼저 보고하고, 사용자가 승인한 범위에서만 디자인과 문구를 다듬습니다.',limit:'기존 UI가 적합하면 불필요한 재설계를 하지 않습니다. 수정 전후 비교·접근성·기능 검수, CC BY 4.0 저작자 표시를 확인합니다.',setup:'Codex: $skill-installer install https://github.com/heydamir/unslop/tree/main/skills/unslop'},
+  {name:'Impeccable',aliases:['impeccable','임페커블'],kind:'외부 디자인 검수 스킬',phase:'기존 검수 대안',deviceStatus:'기기별 설치 상태 미확인',source:'https://github.com/pbakaus/impeccable',use:'기존 진단·접근성·레이아웃·모바일 검수 도구입니다.',limit:'Unslop과 중복되는 디자인 검토는 필요한 것만 적용합니다.',setup:'기존 지도에 등록된 명령·주의점 참고'}
+];
+const externalDesignStatus = '공식 문서 검토 2026.12.23 · Windows 설치·실행 미확인 · 전체 프로젝트 적용·실행 검수 미확인';
+function namedDesignTools(text) { return atlasDesignTools.filter(tool => tool.aliases.some(alias => containsTerm(text, alias))); }
+function designToolsFor(text, id) {
+  if(id !== 'ui') return [];
+  const names = new Set(namedDesignTools(text).map(t=>t.name));
+  const invoke = terms => terms.some(t=>containsTerm(text,t));
+  const newPage = invoke(['새 화면','새 홈페이지','새 웹사이트','새 웹페이지','새 페이지','별도 페이지','독립 페이지','독립 프로젝트','신규 페이지','새로운 페이지','디자인 초안','시안','디자인 설계','ui 디자인','웹 디자인','랜딩페이지']);
+  const gfield = /지필드|gfield|lete[ -]?on|황소|필즈|로드맵|보딩\s*스쿨|사이언스\s*랩|geometry[ -]?plus|hs[ -]?report/u.test(text);
+  const existing = invoke(['기존 화면','기존 페이지','기존 사이트','기존 웹사이트','기존 ui','리디자인','다시 디자인','재디자인','점검만','검사만']);
+  const separate = invoke(['별도 페이지','독립 페이지','독립 프로젝트','지필드와 무관','별도 웹사이트','별도 사이트']);
+  // Existing GFIELD/lete-on design is never themed by default. A separate new page
+  // needs an explicit creative request; a tool-name-only request is audit-only.
+  const creativeDesign = newPage && !existing && (!gfield || separate);
+  if (newPage || (gfield && invoke(['디자인 검수','디자인 점검','화면 검수','화면 개선']) && !names.has('Impeccable'))) names.add('Hallmark');
+  if (invoke(['ui 부품','화면 부품','컴포넌트','ui 컴포넌트','21st','21st.dev'])) names.add('21st');
+  if (invoke(['react','리액트']) && invoke(['표','검색','필터','입력','관리 화면','대시보드'])) names.add('Astryx');
+  if (invoke(['선형 그래픽','선 그림','장식 모션','isometric','아이소메트릭'])) names.add('Hairline');
+  if (!names.has('Impeccable') && ((names.has('Hallmark') && creativeDesign) || invoke(['ai 티','ai 느낌','디자인 검수','디자인 다듬','화면 개선','리디자인','화면 재설계']))) names.add('Unslop');
+  // Respect explicit exclusions rather than reintroduce a tool by automatic inference.
+  return atlasDesignTools.filter(t=>names.has(t.name) && !t.aliases.some(a=>containsTerm(text,a,true)&&!containsTerm(text,a))).map(t=>t.name==='Hallmark'
+    ? creativeDesign ? {...t,phase:'설계',mode:'creative-design'} : {...t,phase:'디자인 검사',mode:'audit-only',use:'Hallmark sloplint로 현재 화면의 대비·표시·사용성을 검사하고 문제 위치만 보고합니다. 테마·레이아웃 변경은 하지 않습니다.'}
+    : t);
+}
+
 // The six original workflows supply their own skills, steps and checks.
 const pipelineRules = {
   sources: ['인수인계', '판본 비교', '원본 찾', '원본을 찾', '자료 찾', '자료를 찾', '출처 찾', 'handoff'],
@@ -8,7 +42,7 @@ const pipelineRules = {
   data: ['데이터 분석', '통계', '성적 분석', '정답률', '성취도 분석', '출석률', '대시보드', '집계', 'kpi'],
   media: ['강의 영상', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
   game: ['게임', '가상 실험', '3d', '시뮬레이션', '인터랙티브'],
-  ui: ['화면', '버튼', '모바일', '접근성', '레이아웃', '웹사이트', '웹페이지', '홈페이지', '사이트 디자인', 'ui', 'ux'],
+  ui: ['화면', '버튼', '모바일', '접근성', '레이아웃', '웹사이트', '웹페이지', '홈페이지', '사이트 디자인', '새 화면', '새 페이지', '별도 페이지', '독립 페이지', '디자인 시안', '디자인 초안', '웹 디자인', '디자인 검수', '랜딩페이지', 'ui', 'ux'],
   engineering: ['버그', '코드 수정', '코드 리뷰', '회귀검사', '회귀 테스트', '빌드 오류', '배포 실패', '디버깅', '테스트 실패', '오류 수정', '오류를 수정', '파이프라인', '파이프 라인', 'ci 실패'],
   offer: ['모집', '소개글', '홍보', '수강료', '가격표', '신청 안내', '수업 상품'],
   notice: ['안내문', '학부모 안내', '학부모 문자', '가정통신문', '공지문', '학부모에게', '학부모께'],
@@ -48,14 +82,14 @@ function printChecks(text, id) {
 }
 const pipelineTypes = () => [...ATLAS_CURRENT.tasks, ...pipelineExtra];
 const uniqueItems = items => [...new Set(items)];
-function containsTerm(text, term) {
+function containsTerm(text, term, includeExcluded=false) {
   const words = term.toLowerCase().split(/\s+/);
   const pattern = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
   const start = /^[a-z0-9]/.test(term) ? '(?<![a-z0-9_-])' : '';
   const end = /[a-z0-9]$/.test(term) ? '(?![a-z0-9_-])' : '';
   const excluded = /^(?:[은는이가을를도만]\s*)?\s*(?:(?:제작|작성|생성|작업|출력)(?:은|는|을|를)?\s*)?(?:말고|빼고|제외|없이|아닌|아니라|필요\s*없|하지\s*(?:마|말|않))/u;
   for (const match of text.matchAll(new RegExp(start + pattern + end, 'gu'))) {
-    if (!excluded.test(text.slice(match.index + match[0].length))) return true;
+    if (includeExcluded || !excluded.test(text.slice(match.index + match[0].length))) return true;
   }
   return false;
 }
@@ -74,6 +108,7 @@ function judgeRequest(request, catalog) {
     for (const term of terms) if (containsTerm(text, term)) record(id, term);
   }
   const byCategory = {web:'ui',learning:'lesson',content:'media',language:'media',games:'game',documents:'documents',system:'engineering'};
+  for (const tool of namedDesignTools(text)) record('ui', tool.name);
   for (const name of explicit) {
     const focus = pipelineFocus.find(f => f.skill === name);
     const owners = types.filter(t => t.skills.includes(name));
@@ -89,10 +124,18 @@ function buildPipeline(request, selected, matches) {
   return Object.keys(pipelineRules).filter(id => selected.includes(id)).map(id => {
     const task = pipelineTypes().find(t => t.id === id);
     const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)));
-    return {...task,
+    const externalTools = designToolsFor(text,id);
+    const designSteps = externalTools.map(t=>t.phase+' · '+t.name+': '+t.use);
+    const auditOnly = externalTools.length===1 && externalTools[0].mode==='audit-only' ||
+      id==='ui' && designSteps.length && ['검사만','점검만','보고만','고치지 마','수정하지 마'].some(t=>containsTerm(text,t,true));
+    const steps = id==='ui' && designSteps.length
+      ? auditOnly ? [...task.steps.slice(0,-1), ...designSteps.map(s=>s.includes('구현합니다')?s.replace('구현합니다','적합성만 확인합니다'):s), '승인된 별도 변경 요청 전에는 기존 파일을 수정하지 않습니다.']
+        : [...task.steps.slice(0,-1), ...designSteps.filter((_,i)=>!['Unslop','Impeccable'].includes(externalTools[i].name)&&externalTools[i].mode!=='audit-only'), task.steps.at(-1), ...designSteps.filter((_,i)=>['Unslop','Impeccable'].includes(externalTools[i].name)||externalTools[i].mode==='audit-only')]
+      : task.steps;
+    return {...task, externalTools,
       skills:uniqueItems([...focus.map(f => f.skill), ...(matches.find(m => m.id === id)?.skills || []), ...task.skills]),
-      steps:uniqueItems([...task.steps, ...focus.flatMap(f => f.step ? [f.step] : [])]),
-      checks:uniqueItems([...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : [])])
+      steps:uniqueItems([...steps, ...focus.flatMap(f => f.step ? [f.step] : [])]),
+      checks:uniqueItems([...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : []), ...externalTools.map(t=>t.limit), ...(externalTools.length?['원본·학습 조건·정답·채점·학생 기록·기존 브랜드를 보존하고, 인쇄 화면은 A4 실제 출력에서 확인']:[])])
     };
   });
 }
@@ -131,18 +174,20 @@ function initPipeline() {
       const s = skillMatch(name);
       return s ? `<button type="button" class="atlas-secondary" data-skill="${esc(s.id)}">${esc(name)}</button>` : esc(name);
     }).join(' ');
+    const tools = uniqueItems(plan.flatMap(t=>t.externalTools.map(tool=>tool.name))).map(name=>atlasDesignTools.find(tool=>tool.name===name));
+    const externalCards = tools.length ? `<h3>외부 디자인 도구 (필요할 때만 적용)</h3><p>${externalDesignStatus}</p><ul>${tools.map(t=>`<li><a href="${esc(t.source)}" target="_blank" rel="noopener noreferrer">${esc(t.name)}</a> · ${esc(t.kind)} · ${esc(t.use)}<small>${esc(t.deviceStatus)}</small></li>`).join('')}</ul>` : '';
     const progress = `<p class="intake-progress" role="status">${status}${plan.length?' · 검수 '+done+'/'+checkIds.length:''}</p>`;
     result.innerHTML = `<h2 tabindex="-1" id="intake-result-title">작업 판단 결과</h2><p class="intake-request-text"></p>
       <fieldset><legend>${matched.length?'추천 작업 유형':'어떤 결과물이 필요한가요?'}</legend>
       ${matched.length ? choices(matched) : '<p>입력에서 작업 유형을 특정하기 어렵습니다. 결과물이나 수정할 부분을 덧붙이거나 아래에서 유형을 선택하세요.</p>'}
       ${matched.length ? '<details'+(others.some(id=>state.selected.includes(id))?' open':'')+'><summary>다른 유형 선택</summary>'+choices(others)+'</details>' : choices(others)}</fieldset>
-      ${progress}${plan.length ? `<h3>필요한 스킬</h3><div class="intake-skills">${skillButtons}</div><h3>실행 순서</h3><ol class="intake-stages">${plan.map(t=>'<li><strong>'+esc(t.title)+'</strong><ul>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></li>').join('')}</ol>
+      ${progress}${plan.length ? `<h3>필요한 스킬</h3><div class="intake-skills">${skillButtons}</div>${externalCards}<h3>실행 순서</h3><ol class="intake-stages">${plan.map(t=>'<li><strong>'+esc(t.title)+'</strong><ul>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></li>').join('')}</ol>
       <h3>검수 항목</h3><div class="intake-checks">${plan.map(t=>t.checks.map((s,i)=>`<label><input type="checkbox" data-intake-check="${t.id}-${i}" ${state.checked.includes(t.id+'-'+i)?'checked':''}><span>${esc(s)}</span></label>`).join('')).join('')}</div>
       <button class="atlas-secondary" type="button" id="intake-export">작업 지시문 저장</button>` : ''}`;
     result.querySelector('.intake-request-text').textContent = state.request;
     bindSkillButtons(result);
     result.querySelector('#intake-export')?.addEventListener('click', () => {
-      const lines = plan.flatMap(t => [t.title, '필요한 스킬 · '+t.skills.join(', '), ...t.steps.map((s,i)=>(i+1)+'. '+s), ...t.checks.map((s,i)=>(state.checked.includes(t.id+'-'+i)?'[x] ':'[ ] ')+s), '']);
+      const lines = plan.flatMap(t => [t.title, '필요한 스킬 · '+t.skills.join(', '), ...(t.externalTools.length?['외부 도구 (기기별 확인) · '+t.externalTools.map(x=>x.name+' ('+x.kind+', '+x.deviceStatus+')').join(', ')]:[]), ...t.steps.map((s,i)=>(i+1)+'. '+s), ...t.checks.map((s,i)=>(state.checked.includes(t.id+'-'+i)?'[x] ':'[ ] ')+s), '']);
       saveText('스킬지도-작업지시문.txt', ['작업 요청',state.request,'',...lines].join('\n'));
     });
   }
@@ -179,4 +224,4 @@ function initPipeline() {
 }
 
 // The GitHub command and browser use the same routing and plan builder.
-globalThis.ATLAS_PIPELINE = {judgeRequest, buildPipeline};
+globalThis.ATLAS_PIPELINE = {judgeRequest, buildPipeline, designTools:atlasDesignTools, externalDesignStatus};
