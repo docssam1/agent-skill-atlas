@@ -106,7 +106,8 @@ await check('external design catalog has four new candidates and ordered routing
  for (const name of ['Hallmark','21st','Hairline','Unslop']){
    await page.locator('#search').fill(name);
    assert.equal(await page.locator('[data-design-tool="'+name+'"]').count(),1);
-   assert.ok((await page.locator('[data-design-tool="'+name+'"]').innerText()).includes('기기별 설치·실행 확인 필요'));
+   assert.ok((await page.locator('[data-design-tool="'+name+'"]').innerText()).includes('Mac Codex 2026.12.23'));
+   assert.ok((await page.locator('[data-design-tool="'+name+'"]').innerText()).includes('Windows 설치·실행 미확인'));
  }
  await page.locator('#search').fill('Astryx');
  assert.equal(await page.locator('[data-astryx]').count(),1);
@@ -132,6 +133,16 @@ await check('external design catalog has four new candidates and ordered routing
  assert.deepEqual(route('hairline-create').stages[0].externalTools.map(x=>x.name),['Hairline']);
  assert.deepEqual(route('새 화면 디자인 초안. Hallmark 말고, Unslop으로 점검해 줘.').stages[0].externalTools.map(x=>x.name),['Unslop']);
  assert.deepEqual(route('화면 개선은 Impeccable로 검수해 줘.').stages[0].externalTools.map(x=>x.name),['Impeccable']);
+ const hall=req=>route(req).stages.find(s=>s.id==='ui').externalTools.find(t=>t.name==='Hallmark');
+ assert.equal(hall('기존 지필드 로드맵 화면을 Hallmark로 다시 디자인해줘').mode,'audit-only');
+ assert.match(hall('lete-on 황소 새 화면 디자인 초안').use,/테마·레이아웃 변경은 하지 않습니다/);
+ assert.equal(hall('지필드와 무관한 별도 독립 페이지에 새 디자인 시안 만들어줘').mode,'creative-design');
+ assert.equal(hall('Hallmark').mode,'audit-only');
+ assert.ok(route('기존 지필드 로드맵 화면을 Hallmark로 다시 디자인해줘').stages[0].steps.every(s=>!s.includes('보존하며 구현')));
+ assert.equal(hall('지필드 웹사이트 기존 화면에 Hallmark를 적용하고 검사만 해줘').mode,'audit-only');
+ assert.ok(stage.externalTools.find(t=>t.name==='21st').deviceStatus.includes('Unknown'));
+ assert.ok(stage.externalTools.find(t=>t.name==='Astryx').deviceStatus.includes('0.7.33'));
+ assert.ok(stage.externalTools.find(t=>t.name==='Hairline').deviceStatus.includes('hairline-adopt'));
 });
 assert.deepEqual(errors,[]);
 console.log(JSON.stringify({date:new Date().toISOString().slice(0,10),checks,counts:current.counts(data.skills),macNames:38,windows:'unknown',consoleErrors:errors.length}));
