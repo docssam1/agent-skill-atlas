@@ -46,7 +46,7 @@ PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node tests/verify.mjs
 
 등록 집계, 기존 195문서·출처 보존, 기기·검수 필터, 작업 전환·뒤로가기·직접 주소, 복사·대체 복사, 체크 메모, 사본 비교, 기존 메뉴·저장, 1440/390/320px 화면과 키보드·인쇄 상태를 확인합니다. 스크린샷과 로그는 `output/`에 생성되며 Git에는 포함하지 않습니다.
 
-기존 공개본에서 Taste 2개와 gfield-clarify 1개의 당시 기록을 회수했습니다. 이 세 문서를 포함해 205문서·204종이며 디자인 참고자료 15곳과 외부 도구 Astryx·Impeccable은 집계에서 제외합니다. 이 기록 회수는 새 설치가 아닙니다.
+기존 공개본에서 Taste 2개와 gfield-clarify 1개의 당시 기록을 회수했습니다. 이 세 문서를 포함해 205문서·204종이며 디자인 참고자료 15곳과 외부 도구 Astryx·Impeccable·Hallmark·21st·Hairline·Unslop은 집계에서 제외합니다. 이 기록 회수는 새 설치가 아닙니다.
 
 ## GitHub 작업에서 호출
 
@@ -55,3 +55,7 @@ PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node tests/verify.mjs
 ```sh
 node route-task.mjs "황소 시험지 각호를 고치고 A4 한 쪽에 4문항씩 배치해 줘"
 ```
+
+## 디자인 도구 연결 (2026-12-23)
+
+지도에서 새 화면을 설계할 때 Hallmark, 필요한 UI 부품 탐색에 21st, React 19+ 부품 후보에 Astryx, 선택적인 선 그림에 Hairline, 마지막 디자인 검수에 Unslop 또는 기존 Impeccable을 추천합니다. 외부 도구는 설치 스킬 목록과 별개이며, 이름을 명시하거나 실제 작업과 맞는 경우에만 외부 후보로 표시됩니다. 원본·학습 내용·채점·학생 기록·지필드 디자인을 변경하는 권한이나 설치된 상태를 뜻하지 않습니다. [외부 디자인 도구 목록](https://docssam1.github.io/agent-skill-atlas/#design-references)에는 공식 README와 적용 주의점을 연결했습니다. 컴퓨터에서 설치가 확인된 기록은 별도의 기기 증거가 필요합니다.
