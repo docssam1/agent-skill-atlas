@@ -6,7 +6,7 @@ const pipelineRules = {
   lesson: ['수업 설계', '수업 계획', '수업안', '커리큘럼', '교육 과정', '수업 준비', '수업 활동', '지도안', '수업을 설계', '복습 계획'],
   paper: ['문항', '문제은행', '시험지', '교재', '모의고사', '학습지', '각호', '각 표시', '오답노트', '정답지', '유사문제', '문제지'],
   data: ['데이터 분석', '통계', '성적 분석', '정답률', '성취도 분석', '출석률', '대시보드', '집계', 'kpi'],
-  media: ['실사 아바타', '실사 영상', '말하는 사진', '립싱크', 'ltx', '독쌤 아바타', '강의 영상', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
+  media: ['실사 아바타', '실사 영상', '실사로 영상', '실사 판서', '실사 강의', 'talkinghead-mac', '말하는 사진', '립싱크', 'ltx', '독쌤 아바타', '강의 영상', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
   game: ['게임', '가상 실험', '3d', '시뮬레이션', '인터랙티브'],
   ui: ['화면', '버튼', '모바일', '접근성', '레이아웃', '웹사이트', '웹페이지', '홈페이지', '사이트 디자인', 'ui', 'ux'],
   engineering: ['버그', '코드 수정', '코드 리뷰', '회귀검사', '회귀 테스트', '빌드 오류', '배포 실패', '디버깅', '테스트 실패', '오류 수정', '오류를 수정', '파이프라인', '파이프 라인', 'ci 실패'],
@@ -36,8 +36,8 @@ const pipelineFocus = [
    step:'각호의 중심과 양 끝점을 원본 그림의 꼭짓점·두 변에 맞춰 그리기', check:'각호의 방향과 각도 숫자가 변에 겹치지 않는지 확인'},
   {id:'paper', words:['도형','겨냥도','전개도'], skill:'gfield-geometry-layout-validator', check:'원본과 출력본의 선·꼭짓점·라벨 위치를 대조'},
   {id:'paper', words:['문제은행','유사문제','유사문항'], skill:'gfield-question-bank-build', check:'원문과 변형 문항의 정답을 각각 독립 검산'},
-  {id:'media', words:['실사 아바타','실사 영상','말하는 사진','립싱크','ltx','독쌤 아바타','gfield-real-avatar-video'], skill:'gfield-real-avatar-video',
-   step:'승인된 원본 사진과 한국어 녹음 또는 로컬 OmniVoice를 사용하여 외장 SSD에서 순수 LTX 단일 이미지 A2V 4–5초 시험. 얼굴 겹침·강한 다중 참조 제외.', check:'음성 대본·해시, 시작/중간/끝의 얼굴·손·입·옷·배경·가짜 자막 확인. 직접 재생 후 승인; 원본과 비공개 자료 보존.'},
+  {id:'media', words:['실사 아바타','실사 영상','실사로 영상','실사 판서','실사 강의','말하는 사진','립싱크','ltx','독쌤 아바타','gfield-real-avatar-video','talkinghead-mac'], skill:'gfield-real-avatar-video',
+   step:'승인된 원본 사진과 원음(또는 승인된 로컬 OmniVoice)을 사용하고 모델·캐시·렌더는 외장 SSD에 둔다. 기존 승인 영상 보존, 얼굴 덧씌우기·강한 다중 참조 제외.', check:'음성 대본·해시, 시작/중간/끝의 얼굴·손·입·옷·배경·가짜 자막 확인. 직접 재생 후 승인; 원본과 비공개 자료 보존.'},
   {id:'media', words:['이미지','일러스트','캐릭터'], skill:'imagegen'},
   {id:'media', words:['음성','녹음','내레이션','나레이션','tts'], skill:'elevenlabs-tts', check:'대본과 음성의 발음·누락을 대조'},
   {id:'media', words:['판서','독쌤'], skill:'docssam-board-presenter'},
@@ -85,17 +85,39 @@ function judgeRequest(request, catalog) {
   }
   return [...matches.values()].sort((a,b) => b.reasons.length - a.reasons.length);
 }
+function avatarProductionModes(text) {
+  const high = ['고급형','고품질 실사','상체','몸통','손동작','전 구간 실사','전체 실사','ltx 전체'].some(w => containsTerm(text,w));
+  const intro = ['도입형','강의형','사라지','사라져','페이드','fade','인사만','처음에만','도입부','판서 중심','대량 제작','모의고사','문제 풀이','시그니처','단평'].some(w => containsTerm(text,w));
+  const fast = ['talkinghead-mac','ampixa','빠른 얼굴','빠른 방식'].some(w => containsTerm(text,w));
+  const steps = [], checks = [];
+  if (high) {
+    steps.push('A. 고급형 LTX: 단일 사진+해당 음성으로 4–5초 A2V 샘플부터 검수하고 승인된 표정·손·몸통 기준으로 발화 구간을 제작한다.');
+    checks.push('고급형: 얼굴 동일성·립싱크·자연스러운 손과 몸통, 배경 매트와 의상 경계를 실제 재생 검수한다.');
+  }
+  if (intro) {
+    steps.push('B. 도입 후 사라지는 판서 강의: 승인된 짧은 LTX 인사 영상과 동일 음원 재사용 → 1초 부드러운 페이드 아웃 → 원문 위 손글씨·오른쪽 풀이·원음 → 정답·유사문제(필요 시 마무리 얼굴만).');
+    checks.push('강의형: 인사 음성 일치, 페이드 중간/끝의 잔상 없음, 원문·검산·판서 cue·정답·다음 문제 링크 일치.');
+  }
+  if (fast) {
+    steps.push('C. 빠른 얼굴 중심 대안: TalkingHead-Mac Full 검증 샘플을 비교한다. 본문에서 얼굴이 사라지는 B형과 구분하고 손·상체 품질을 별도 확인한다.');
+  }
+  if (!high && !intro && !fast) {
+    steps.push('제작 방식을 선택한다: A 고급형 LTX(4–5초 시험), B 승인된 LTX 도입 후 1초 페이드 아웃과 판서 중심 강의. 대량 문항은 B형을 우선한다.');
+  }
+  return {intro, steps, checks};
+}
 function buildPipeline(request, selected, matches) {
   const text = request.normalize('NFKC').toLowerCase();
   // Keep source review before production and reports after their inputs are ready.
   return Object.keys(pipelineRules).filter(id => selected.includes(id)).map(id => {
     const task = pipelineTypes().find(t => t.id === id);
     const avatarMode = id === 'media' && pipelineFocus.find(f => f.skill === 'gfield-real-avatar-video').words.some(w => containsTerm(text,w));
+    const avatar = avatarMode ? avatarProductionModes(text) : {intro:false,steps:[],checks:[]};
     const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)) && (!avatarMode || (f.skill !== 'elevenlabs-tts' && (f.skill !== 'docssam-board-presenter' || containsTerm(text,'판서')))));
     return {...task,
-      skills:uniqueItems([...focus.map(f => f.skill), ...(matches.find(m => m.id === id)?.skills || []), ...task.skills]),
-      steps:uniqueItems([...task.steps, ...focus.flatMap(f => f.step ? [f.step] : [])]),
-      checks:uniqueItems([...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : [])])
+      skills:uniqueItems([...focus.map(f => f.skill), ...(avatar.intro ? ['docssam-board-presenter'] : []), ...(matches.find(m => m.id === id)?.skills || []), ...task.skills]),
+      steps:uniqueItems([...task.steps, ...focus.flatMap(f => f.step ? [f.step] : []), ...avatar.steps]),
+      checks:uniqueItems([...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : []), ...avatar.checks])
     };
   });
 }
