@@ -8,14 +8,14 @@ const current=globalThis.ATLAS_CURRENT;
 const html=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
 const parse=s=>JSON.parse(s.match(/const DATA = ([\s\S]*?);<\/script>/)[1]);
 const data=parse(html),original=parse(execFileSync('git',['show','9f3bdae0476bb8b24be6f2a5fbcdb40129f33fca:index.html'],{encoding:'utf8'}));
-assert.deepEqual(current.counts(data.skills),{files:206,uniqueNames:205,reviewed:45});
+assert.deepEqual(current.counts(data.skills),{files:222,uniqueNames:221,reviewed:45});
 assert.deepEqual(data.skills.slice(0,195),original.skills);assert.deepEqual(data.sources,original.sources);assert.deepEqual(data.article,original.article);
-assert.deepEqual(current.counts([...data.skills,{name:'test-only',reviewed:true}]),{files:207,uniqueNames:206,reviewed:46});
-assert.equal(Object.keys(current.macFiles).length,38);assert.equal(Object.keys(current.windowsFiles).length,0);
+assert.deepEqual(current.counts([...data.skills,{name:'test-only',reviewed:true}]),{files:223,uniqueNames:222,reviewed:46});
+assert.equal(Object.keys(current.macFiles).length,57);assert.equal(Object.keys(current.windowsFiles).length,0);
 for(const s of data.skills)assert.equal(current.presence(s.name,'windows').state,'unknown');
 assert.equal(current.presence('missing-test','mac').state,'unknown');
 assert.equal(Object.keys(current.validationRecords).length,5);
-for(const entry of Object.values(current.macFiles).flat()){assert.match(entry.sha256,/^[0-9a-f]{64}$/);assert.equal(entry.checkedAt,'2026-11-08');assert.ok(!entry.location.includes('/Users/'));}
+for(const entry of Object.values(current.macFiles).flat()){assert.match(entry.sha256,/^[0-9a-f]{64}$/);assert.equal(entry.checkedAt,'2026-12-27');assert.ok(!entry.location.includes('/Users/'));}
 for(const task of current.tasks){assert.ok(task.skills.every(n=>data.skills.some(s=>s.name===n)));assert.ok(current.prompt(task).includes('[실제 경로 입력]'));}
 for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
 new vm.Script(await fs.readFile(new URL('../atlas-ui.js',import.meta.url),'utf8'));
@@ -35,7 +35,7 @@ await check('change task, browser back and deep link',async()=>{await page.locat
 await check('duplicate comparison and each original preserved',async()=>{await page.locator('#workflow-plan [data-skill="family:source-to-memory"]').click();assert.ok(await visible('#skill-dialog'));assert.equal(await page.locator('.copy-comparison article').count(),2);assert.ok((await page.locator('.copy-policy').innerText()).includes('AGENTS.md'));await page.locator('.copy-comparison button').first().click();assert.ok((await page.locator('#dialog-body').innerText()).includes('86줄'));await page.keyboard.press('Escape');assert.equal(await visible('#skill-dialog'),false);});
 await page.locator('[data-view="library"]').click();
 await check('new six registrations searchable, dates and evidence visible',async()=>{for(const name of current.registrations){await page.locator('#search').fill(name);assert.equal(await page.locator('.skill-card[data-skill="local-'+name+'"]').count(),1);}await page.locator('.skill-card[data-skill="local-gfield-skill-curator"]').click();assert.ok((await page.locator('#dialog-body').innerText()).includes('2026-11-08'));assert.ok((await page.locator('#dialog-body').innerText()).includes('Windows'));await page.keyboard.press('Escape');await page.locator('#search').fill('');assert.equal(await page.locator('.skill-card').count(),data.skills.length);assert.equal(await page.locator('#reviewed-count').innerText(),String(data.reviewed));});
-await check('device and validation filters never invent Windows state',async()=>{await page.locator('#device-filter').selectOption('mac-observed');assert.equal(await page.locator('.skill-card').count(),38);await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await page.locator('.skill-card').count(),0);await page.locator('#device-filter').selectOption('windows-unknown');assert.equal(await page.locator('.skill-card').count(),data.skills.length);await page.locator('#device-filter').selectOption('all');await page.locator('#validation-filter').selectOption('scoped');assert.equal(await page.locator('.skill-card').count(),5);await page.locator('#validation-filter').selectOption('all');});
+await check('device and validation filters never invent Windows state',async()=>{await page.locator('#device-filter').selectOption('mac-observed');assert.equal(await page.locator('.skill-card').count(),57);await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await page.locator('.skill-card').count(),0);await page.locator('#device-filter').selectOption('windows-unknown');assert.equal(await page.locator('.skill-card').count(),data.skills.length);await page.locator('#device-filter').selectOption('all');await page.locator('#validation-filter').selectOption('scoped');assert.equal(await page.locator('.skill-card').count(),5);await page.locator('#validation-filter').selectOption('all');});
 await check('existing views, priorities and download remain usable',async()=>{for(const name of ['overview','recommendations','areas','roadmap','library']){await page.locator(`[data-view="${name}"]`).click();assert.ok(await visible('#'+name));}await page.locator('[data-view="roadmap"]').click();await page.locator('[data-action]').first().click();const before=await page.evaluate(()=>localStorage.getItem('skill-atlas-priorities-v1'));await page.reload();assert.equal(await page.evaluate(()=>localStorage.getItem('skill-atlas-priorities-v1')),before);const downloadPromise=page.waitForEvent('download');await page.locator('#download-plan').click();assert.ok((await downloadPromise).suggestedFilename().includes('우선순위'));});
 await check('clipboard failure offers selectable text',async()=>{await page.goto(url+'/#workflows/ui');await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('test'))},configurable:true}));await page.locator('#copy-workflow').click();assert.ok(await visible('#workflow-copy-fallback'));assert.ok((await page.locator('#workflow-copy-fallback').inputValue()).includes('검수'));});
 await fs.mkdir(new URL('../output/',import.meta.url),{recursive:true});
@@ -46,7 +46,7 @@ await check('preserved public records, references and Worker asset routes',async
  await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await visible('#atlas-reference-results'),false);
  const history=JSON.parse((await fs.readFile(new URL('../atlas-history.js',import.meta.url),'utf8')).match(/const data=(.*?);root/)[1]);const crypto=await import('node:crypto');assert.equal(crypto.createHash('sha256').update(await fs.readFile(new URL('../references/previous-map-v9.html',import.meta.url))).digest('hex'),history.priorHtmlSha256);
  execFileSync(process.execPath,['build.mjs']);const worker=(await import('../dist/server/index.js')).default;
- for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/atlas-pipeline.js','/atlas-astryx.js','/references/astryx-20261108.md','/references/previous-map-v9.html']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
+ for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/atlas-pipeline.js','/atlas-astryx.js','/references/astryx-20261108.md','/references/previous-map-v9.html','/references/current-workflows-20261227.md']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
  assert.equal((await worker.fetch(new Request('https://example.test/.git/config'))).status,404);assert.equal((await worker.fetch(new Request('https://example.test/',{method:'POST'}))).status,405);
 });
 await check('Sites Astryx and GitHub angle-mark records open in the same catalog',async()=>{
@@ -101,6 +101,40 @@ await check('unknown work asks for a deliverable and allows a fresh manual decis
  await page.locator('#intake-form button').click();
  assert.deepEqual(await page.locator('[data-route]:checked').evaluateAll(items=>items.map(e=>e.dataset.route)),['paper']);
 });
+await check('current skill cards, previous observations and actual source links',async()=>{
+ await page.goto(url+'/#library');
+ await page.locator('#search').fill('gfield-lecture-board');
+ await page.locator('.skill-card[data-skill="current-gfield-lecture-board"]').click();
+ const body=page.locator('#dialog-body');
+ assert.ok((await body.innerText()).includes('2026-12-27 현행 점검'));
+ assert.ok((await body.innerText()).includes('원문 판서'));
+ assert.equal(await body.getByRole('link',{name:'원본 스킬 문서'}).count(),1);
+ assert.equal(await page.locator('#skill-dialog').evaluate(e=>e.scrollWidth>e.clientWidth),false);
+ await page.keyboard.press('Escape');
+ await page.locator('#search').fill('astryx'); await page.locator('.skill-card[data-skill="current-astryx"]').click();
+ assert.ok((await page.locator('#dialog-body').innerText()).includes('현행 파일 확인'));
+ await page.keyboard.press('Escape');
+});
+await check('read-only audit and source-first audio route in browser',async()=>{
+ await page.goto(url);
+ await page.locator('#intake-request').fill('황소 시험지 검수해줘. 파일 수정 금지');
+ await page.locator('#intake-form button').click();
+ assert.ok(await page.locator('[data-route="audit"]').isChecked());
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('읽기 전용 검토'));
+ await page.locator('#intake-request').fill('황소 시험지 원본 수정 금지. 별도 복사본 만들어 줘');
+ await page.locator('#intake-form button').click();
+ assert.ok(!(await page.locator('[data-route="audit"]').isChecked()));
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('별도 복사본/새 파일에서만'));
+ await page.locator('#intake-request').fill('과학 문제은행과 수학 문제은행을 각각 만들어 줘');
+ await page.locator('#intake-form button').click();
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('별개 작업 단위'));
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('gfield-science-question-bank'));
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('gfield-question-bank-build'));
+ await page.locator('#intake-request').fill('일반 음성 내레이션 제작');
+ await page.locator('#intake-form button').click();
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('원음'));
+ assert.ok(!(await page.locator('.intake-stages').innerText()).includes('elevenlabs-tts'));
+});
 assert.deepEqual(errors,[]);
-console.log(JSON.stringify({date:new Date().toISOString().slice(0,10),checks,counts:current.counts(data.skills),macNames:38,windows:'unknown',consoleErrors:errors.length}));
+console.log(JSON.stringify({date:new Date().toISOString().slice(0,10),checks,counts:current.counts(data.skills),macNames:57,windows:'unknown',consoleErrors:errors.length}));
 }finally{await browser.close();server.close();}
