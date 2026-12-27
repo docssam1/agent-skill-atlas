@@ -13,4 +13,18 @@ for (const request of ['독쌤 실사 아바타를 한국어 음성으로 제작
 assert.ok(route('독쌤 판서 음성 제작').stages.find(s=>s.id==='media').skills.includes('docssam-board-presenter'));
 assert.ok(route('일반 음성 내레이션 제작').stages.find(s=>s.id==='media').skills.includes('elevenlabs-tts'));
 assert.ok(!route('실사 아바타 말고 시험지 제작').stages.some(s=>s.skills.includes('gfield-real-avatar-video')));
+const mediaFor=q=>route(q).stages.find(x=>x.id==='media');
+const premium=mediaFor('독쌤 실사 영상 고급형 LTX 손동작 제작');
+assert.ok(premium.steps.some(x=>x.includes('A. 고급형 LTX')));
+assert.ok(!premium.steps.some(x=>x.includes('B. 도입 후')));
+const intro=mediaFor('실사로 영상 만드는 시그니처 강의 처음에만 등장하고 서서히 사라지는 방식');
+assert.ok(intro.skills.includes('gfield-real-avatar-video'));
+assert.ok(intro.skills.includes('docssam-board-presenter'));
+assert.ok(!intro.skills.includes('elevenlabs-tts'));
+assert.ok(intro.steps.some(x=>x.includes('1초 부드러운 페이드 아웃')));
+assert.ok(intro.checks.some(x=>x.includes('잔상 없음')));
+const both=mediaFor('실사로 영상 만드는 스킬 고급형 그리고 사라지는 판서 강의');
+assert.ok(both.steps.some(x=>x.includes('A. 고급형 LTX')));
+assert.ok(both.steps.some(x=>x.includes('B. 도입 후')));
+assert.ok(mediaFor('TalkingHead-Mac 실사 영상').steps.some(x=>x.includes('C. 빠른 얼굴 중심')));
 console.log('avatar route regression checks passed');
