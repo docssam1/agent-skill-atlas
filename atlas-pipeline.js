@@ -75,8 +75,16 @@ function containsTerm(text, term) {
   }
   return false;
 }
+function separateCopyRequest(text) {
+  const copy = ['별도 복사본','별도의 복사본','별도 사본','별도의 사본','새 복사본','새 사본','새 파일','새 교재','새 pdf','별도 pdf','별도 파일','복사본으로','사본으로'].some(w=>containsTerm(text,w));
+  return copy && ['만들','제작','생성','작성','저장','출력','편집해','편집하','수정해','수정하','복사해','복사하'].some(w=>containsTerm(text,w));
+}
 function isReadOnlyRequest(text) {
-  if (['읽기 전용','읽기전용','검수만','검토만','수정 없이','변경 없이','변경하지 말','수정하지 말','수정하지 마','변경하지 마'].some(w=>containsTerm(text,w))) return true;
+  // "검수만" or an explicit read-only request remains read-only; a prohibition
+  // on altering the original is not a ban on producing an expressly requested copy.
+  if (['읽기 전용','읽기전용','검수만','검토만','파일 쓰기 금지','일체 쓰기 금지','모든 파일 수정 금지'].some(w=>containsTerm(text,w))) return true;
+  const noEdit = ['수정 금지','변경 금지','수정 없이','변경 없이','변경하지 말','수정하지 말','수정하지 마','변경하지 마','원본 건드리지 말','원본 건드리지 마'].some(w=>containsTerm(text,w));
+  if(noEdit) return !separateCopyRequest(text);
   const mutation=['수정','고쳐','변경','구현','반영','업그레이드','업데이트','정리','제작','만들','생성','개선','설치','출력','배포','병합','추가','삭제','보완'].some(w=>containsTerm(text,w));
   return !mutation && ['확인','살펴봐','살펴보','검수','검토','비교','점검','코드 리뷰','감사'].some(w=>containsTerm(text,w));
 }
@@ -95,7 +103,6 @@ function judgeRequest(request, catalog) {
     for (const term of terms) if (containsTerm(text, term)) record(id, term);
   }
   const byCategory = {web:'ui',learning:'lesson',content:'media',language:'media',games:'game',documents:'documents',system:'engineering'};
-  if (isReadOnlyRequest(text) && matches.size) record('audit','읽기 전용 요청');
   // Specific focus phrases can establish a route even without a generic noun.
   for (const f of pipelineFocus) {
     for (const word of f.words) if (containsTerm(text,word) && (matches.has(f.id) || ['gfield-angle-marks','gfield-lecture-board','gfield-science-question-bank','science-lab-3d','geometry-construction-proof','astryx','21st','korean-humanizer','elevenlabs-tts','gfield-real-avatar-video'].includes(f.skill))) record(f.id,word,f.skill);
@@ -107,6 +114,8 @@ function judgeRequest(request, catalog) {
     const id = focus?.id || type?.id || byCategory[catalog.find(s => s.name === name).category];
     if (id) record(id, name, name);
   }
+  if (isReadOnlyRequest(text) && (matches.size || ['확인','검수','검토','비교','점검','감사'].some(w=>containsTerm(text,w)))) record('audit','읽기 전용 요청');
+  if (separateCopyRequest(text) && !matches.size && !isReadOnlyRequest(text)) record('documents','별도 복사본');
   return [...matches.values()].sort((a,b) => b.reasons.length - a.reasons.length);
 }
 function avatarProductionModes(text) {
@@ -136,21 +145,29 @@ function buildPipeline(request, selected, matches) {
   return Object.keys(pipelineRules).filter(id => selected.includes(id)).map(id => {
     const task = pipelineTypes().find(t => t.id === id);
     const readOnly = isReadOnlyRequest(text);
-    const sciencePaper = id === 'paper' && containsTerm(text,'과학') && ['문제은행','문항','시험지','학습지','유사문제'].some(w=>containsTerm(text,w));
+    const bankRequest = ['문제은행','문항','시험지','학습지','유사문제'].some(w=>containsTerm(text,w));
+    const sciencePaper = id === 'paper' && containsTerm(text,'과학') && bankRequest;
+    const mathPaper = id === 'paper' && ['수학','황소','필즈','연산','알지브라','algebra'].some(w=>containsTerm(text,w)) && bankRequest;
+    const mixedScienceMath = sciencePaper && mathPaper && (['각각','둘 다','두 개','두 가지','모두','과학과 수학','수학과 과학','과학 문제은행과 수학 문제은행','수학 문제은행과 과학 문제은행'].some(w=>containsTerm(text,w)) || /(?:수학|황소|필즈|연산|과학)\s*(?:문제은행|문항|시험지|학습지)\s*(?:과|와|및|하고)\s*(?:과학|수학|황소|필즈|연산)/u.test(text));
+    const scienceOnly = sciencePaper && !mixedScienceMath;
+    const copyOnly = !readOnly && separateCopyRequest(text);
     const avatarMode = id === 'media' && pipelineFocus.find(f => f.skill === 'gfield-real-avatar-video').words.some(w => containsTerm(text,w));
     const avatar = avatarMode ? avatarProductionModes(text) : {intro:false,steps:[],checks:[]};
     const audio = id === 'media' && ['음성','녹음','내레이션','나레이션','tts','대본'].some(w=>containsTerm(text,w));
-    const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)) && (!avatarMode || !['elevenlabs-tts','docssam-board-presenter'].includes(f.skill)) && (!sciencePaper || f.skill!=='gfield-question-bank-build'));
-    const names = [...focus.map(f=>f.skill), ...(avatar.intro?['gfield-lecture-board']:[]), ...(sciencePaper?['gfield-science-question-bank']:[]), ...(matches.find(m=>m.id===id)?.skills||[]), ...task.skills];
-    const chosen = uniqueItems(names.filter(name=>!((avatarMode && ['elevenlabs-tts','docssam-board-presenter'].includes(name)) || (sciencePaper && name==='gfield-question-bank-build'))));
-    const safeSteps = readOnly ? ['읽기 전용 검토: 원본·현재 구현을 읽고 수정안/차이/재현 근거만 반환. 설치·생성·파일 쓰기·병합·배포는 하지 않는다.'] : [...task.steps,...focus.flatMap(f=>f.step?[f.step]:[]),...avatar.steps,
+    const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)) && (!avatarMode || !['elevenlabs-tts','docssam-board-presenter'].includes(f.skill)) && (!scienceOnly || f.skill!=='gfield-question-bank-build'));
+    const names = [...focus.map(f=>f.skill), ...(avatar.intro?['gfield-lecture-board']:[]), ...(sciencePaper?['gfield-science-question-bank']:[]), ...(mixedScienceMath?['gfield-question-bank-build']:[]), ...(matches.find(m=>m.id===id)?.skills||[]), ...task.skills];
+    const chosen = uniqueItems(names.filter(name=>!((avatarMode && ['elevenlabs-tts','docssam-board-presenter'].includes(name)) || (scienceOnly && name==='gfield-question-bank-build'))));
+    const safeSteps = readOnly ? ['읽기 전용 검토: 원본·현재 구현을 읽고 수정안/차이/재현 근거만 반환. 설치·생성·파일 쓰기·병합·배포는 하지 않는다.'] : [
+      ...(copyOnly?['원본 파일·원격 원본·학생 기록은 수정하지 않는다. 승인된 별도 복사본/새 파일에서만 편집·저장·검수한다.']:[]),
+      ...(mixedScienceMath?['수학 문제은행과 과학 문제은행을 별개 작업 단위로 분리한다. 수학은 gfield-question-bank-build, 과학은 gfield-science-question-bank를 적용하고 원문·문항·정답·풀이·검산 및 결과 파일을 각각 관리한다.']:[]),
+      ...task.steps,...focus.flatMap(f=>f.step?[f.step]:[]),...avatar.steps,
       ...(audio&&!avatarMode&&!containsTerm(text,'elevenlabs')?['사용자가 제공한 원음·녹음 우선. 새 대사가 정말 필요하면 승인된 로컬 OmniVoice 경로와 음성 권한 확인; 외부 API 자동 선택 금지.']:[]),
       ...(id==='ui'?['새 UI는 필요할 때 Hallmark, 기존 AI풍 개선은 Unslop. Astryx는 해당 프로젝트/요청에 맞을 때, 21st 외부 입력·생성은 인증과 비용·전송 범위 확인 후 사용.']:[]),
       ...(id==='paper'?['실제 교재 원본과 시리즈별 디자인·판형·난이도를 먼저 대조. 방탈출은 이야기 도입과 원리·미션·힌트·검산, 미국 수학은 현지 교과 용어·예제/유제/연습/심화 및 과제 워크북.']:[])];
     return {...task,
       skills:chosen,
       steps:uniqueItems(safeSteps),
-      checks:uniqueItems(readOnly?['읽은 원본·근거·재현 조건·미확인 사항 표시','변경 사항 없음 및 조사 범위 명시']:[...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : []), ...avatar.checks, ...(audio&&!avatarMode?['원음/새 음성의 발음·누락·길이 및 실제 청취 확인; 유료 API 사용 여부 명시.']:[])])
+      checks:uniqueItems(readOnly?['읽은 원본·근거·재현 조건·미확인 사항 표시','변경 사항 없음 및 조사 범위 명시']:[...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : []), ...avatar.checks, ...(mixedScienceMath?['수학의 계산·도형 검산과 과학의 원리·탐구·관찰 근거 검증을 따로 수행하고 서로의 문항·출처·자료를 섞지 않는다.']:[]), ...(copyOnly?['원본 지문·정답·파일 및 학생 기록 변경 없음, 새 복사본 경로 확인']:[]), ...(audio&&!avatarMode?['원음/새 음성의 발음·누락·길이 및 실제 청취 확인; 유료 API 사용 여부 명시.']:[])])
     };
   });
 }
