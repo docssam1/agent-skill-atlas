@@ -117,10 +117,19 @@ await check('current skill cards, previous observations and actual source links'
 });
 await check('read-only audit and source-first audio route in browser',async()=>{
  await page.goto(url);
- await page.locator('#intake-request').fill('황소 시험지 상태 확인해줘');
+ await page.locator('#intake-request').fill('황소 시험지 검수해줘. 파일 수정 금지');
  await page.locator('#intake-form button').click();
  assert.ok(await page.locator('[data-route="audit"]').isChecked());
  assert.ok((await page.locator('.intake-stages').innerText()).includes('읽기 전용 검토'));
+ await page.locator('#intake-request').fill('황소 시험지 원본 수정 금지. 별도 복사본 만들어 줘');
+ await page.locator('#intake-form button').click();
+ assert.ok(!(await page.locator('[data-route="audit"]').isChecked()));
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('별도 복사본/새 파일에서만'));
+ await page.locator('#intake-request').fill('과학 문제은행과 수학 문제은행을 각각 만들어 줘');
+ await page.locator('#intake-form button').click();
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('별개 작업 단위'));
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('gfield-science-question-bank'));
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('gfield-question-bank-build'));
  await page.locator('#intake-request').fill('일반 음성 내레이션 제작');
  await page.locator('#intake-form button').click();
  assert.ok((await page.locator('.intake-stages').innerText()).includes('원음'));
