@@ -2,14 +2,15 @@
 
 // The six original workflows supply their own skills, steps and checks.
 const pipelineRules = {
-  sources: ['인수인계', '판본 비교', '원본 찾', '원본을 찾', '자료 찾', '자료를 찾', '출처 찾', 'handoff'],
+  sources: ['스킬지도', '스킬 지도', '스킬 감별', '스킬 업데이트', '기존 스킬', '인수인계', '판본 비교', '원본 찾', '원본을 찾', '자료 찾', '자료를 찾', '출처 찾', 'handoff'],
   lesson: ['수업 설계', '수업 계획', '수업안', '커리큘럼', '교육 과정', '수업 준비', '수업 활동', '지도안', '수업을 설계', '복습 계획'],
-  paper: ['문항', '문제은행', '시험지', '교재', '모의고사', '학습지', '각호', '각 표시', '오답노트', '정답지', '유사문제', '문제지'],
+  paper: ['문항', '문제은행', '시험지', '교재', '모의고사', '학습지', '각호', '각 표시', '각도 표시', '직각 표시', '풀이 pdf', '오답노트', '정답지', '유사문제', '문제지'],
   data: ['데이터 분석', '통계', '성적 분석', '정답률', '성취도 분석', '출석률', '대시보드', '집계', 'kpi'],
-  media: ['실사 아바타', '실사 영상', '실사로 영상', '실사 판서', '실사 강의', 'talkinghead-mac', '말하는 사진', '립싱크', 'ltx', '독쌤 아바타', '강의 영상', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
+  media: ['실사 아바타', '실사 영상', '실사로 영상', '실사 판서', '실사 강의', 'talkinghead-mac', '말하는 사진', '립싱크', 'ltx', '독쌤 아바타', '강의 영상', '판서', '손글씨', '손필기', '음성', '녹음', '자막', '영상', '일러스트', '이미지 생성', '캐릭터', 'tts'],
   game: ['게임', '가상 실험', '3d', '시뮬레이션', '인터랙티브'],
-  ui: ['화면', '버튼', '모바일', '접근성', '레이아웃', '웹사이트', '웹페이지', '홈페이지', '사이트 디자인', 'ui', 'ux'],
-  engineering: ['버그', '코드 수정', '코드 리뷰', '회귀검사', '회귀 테스트', '빌드 오류', '배포 실패', '디버깅', '테스트 실패', '오류 수정', '오류를 수정', '파이프라인', '파이프 라인', 'ci 실패'],
+  ui: ['화면', '버튼', '모바일', '접근성', '레이아웃', '웹사이트', '웹페이지', '홈페이지', '사이트 디자인', '디자인 수정', 'ui', 'ux'],
+  audit: ['읽기 전용', '읽기전용', '검수만', '검토만', '수정 없이', '변경 없이', '변경하지 말', '코드 리뷰', '감사'],
+  engineering: ['버그', '코드 수정', '회귀검사', '회귀 테스트', '빌드 오류', '배포 실패', '디버깅', '테스트 실패', '오류 수정', '오류를 수정', '파이프라인', '파이프 라인', 'ci 실패'],
   offer: ['모집', '소개글', '홍보', '수강료', '가격표', '신청 안내', '수업 상품'],
   notice: ['안내문', '학부모 안내', '학부모 문자', '가정통신문', '공지문', '학부모에게', '학부모께'],
   documents: ['보고서', '문서', '슬라이드', '발표 자료', '발표자료', '회의록', '기획서', 'ppt']
@@ -27,7 +28,10 @@ const pipelineExtra = [
   {id:'game', title:'게임·가상실험 제작', skills:['test-playable-web-games','iterate-until-verified'],
    steps:['조작 방법과 학생이 관찰할 결과를 정하고 한 장면을 구현','입력·상태 변화·재시작을 실제 기기에서 재현'],
    checks:['시작부터 종료까지 직접 조작하고 초기 상태로 복귀하는지 확인']},
-  {id:'engineering', title:'코드 수정·회귀 검수', skills:['review-agent','iterate-until-verified'],
+  {id:'audit', title:'읽기 전용 검토·근거 확인', skills:['review-agent','gfield-skill-curator'],
+   steps:['현재 원본과 변경 범위를 읽고 실제 근거·재현 조건 확인', '수정이 별도로 승인되지 않았다면 파일·학생 기록·원격 브랜치·배포를 변경하지 않고 결과와 수정안을 정리'],
+   checks:['실제 조사 범위와 미확인 사항, 재현·검사 결과 구분', '검사 완료를 파일 반영이나 배포 완료로 표시하지 않기']},
+  {id:'engineering', title:'코드 수정·회귀 검수', skills:['iterate-until-verified'],
    steps:['발생 조건과 기대 동작을 정리하고 기존 오류를 확인','관련 코드에 최소 변경을 적용한 뒤 같은 조건으로 다시 검사'],
    checks:['원래 실패 사례와 기존 정상 흐름의 검사 결과를 함께 기록']}
 ];
@@ -39,13 +43,23 @@ const pipelineFocus = [
   {id:'media', words:['실사 아바타','실사 영상','실사로 영상','실사 판서','실사 강의','말하는 사진','립싱크','ltx','독쌤 아바타','gfield-real-avatar-video','talkinghead-mac'], skill:'gfield-real-avatar-video',
    step:'승인된 원본 사진과 원음(또는 승인된 로컬 OmniVoice)을 사용하고 모델·캐시·렌더는 외장 SSD에 둔다. 기존 승인 영상 보존, 얼굴 덧씌우기·강한 다중 참조 제외.', check:'음성 대본·해시, 시작/중간/끝의 얼굴·손·입·옷·배경·가짜 자막 확인. 직접 재생 후 승인; 원본과 비공개 자료 보존.'},
   {id:'media', words:['이미지','일러스트','캐릭터'], skill:'imagegen'},
-  {id:'media', words:['음성','녹음','내레이션','나레이션','tts'], skill:'elevenlabs-tts', check:'대본과 음성의 발음·누락을 대조'},
-  {id:'media', words:['판서','독쌤'], skill:'docssam-board-presenter'},
+  {id:'media', words:['elevenlabs'], skill:'elevenlabs-tts', check:'명시적으로 선택한 외부 음성 서비스의 계정·과금·전송 범위 확인, 대본과 음성 발음 대조'},
+  {id:'media', words:['판서','손글씨','손필기'], skill:'gfield-lecture-board', check:'원문 지문과 실제 SVG 위에 단계별 손글씨·밑줄·풀이를 누적하고 음성 cue 및 오른쪽 상세 풀이와 검산 확인'},
+  {id:'media', words:['2d 캐릭터 판서','캐릭터 발표자','docssam-board-presenter'], skill:'docssam-board-presenter'},
+  {id:'media', words:['대본','어색한 표현','ai 말투'], skill:'korean-humanizer'},
+  {id:'paper', words:['과학 문제은행','과학 문항','과학 시험지'], skill:'gfield-science-question-bank'},
+  {id:'paper', words:['골든벨 그림'], skill:'golden-bell-figure-style'},
+  {id:'media', words:['기하 작도','기하 논증','그림으로 따져 보기'], skill:'geometry-construction-proof'},
+  {id:'game', words:['사이언스 랩 3d','science-lab 3d','3d 실험실'], skill:'science-lab-3d'},
+  {id:'ui', words:['새 화면','새 홈페이지','신규 화면','신규 웹사이트','hallmark'], skill:'hallmark'},
+  {id:'ui', words:['ai 느낌','ai 티','촌스럽','기존 화면 다듬','unslop'], skill:'unslop'},
+  {id:'ui', words:['astryx','아스트릭스'], skill:'astryx'},
+  {id:'ui', words:['21st'], skill:'21st'},
   {id:'game', words:['3d','threejs'], skill:'threejs'}
 ];
 function printChecks(text, id) {
   if (id !== 'paper' || !containsTerm(text, 'a4')) return [];
-  const perPage = text.match(/(?:한\s*(?:쪽|페이지|장)|1\s*(?:쪽|페이지|장|p))\s*(?:에|당)?\s*(\d{1,2})\s*(?:문항|문제)/iu);
+  const perPage = text.match(/(?:한\s*(?:쪽|페이지|장)|1\s*(?:쪽|페이지|장|p)|쪽|페이지|장)\s*(?:에|당)?\s*(\d{1,2})\s*(?:문항|문제)/iu);
   return [perPage ? 'A4 출력본에서 한 쪽에 '+perPage[1]+'문항씩 배치되는지 확인' : 'A4 출력본의 여백과 페이지 나눔 확인'];
 }
 const pipelineTypes = () => [...ATLAS_CURRENT.tasks, ...pipelineExtra];
@@ -60,6 +74,11 @@ function containsTerm(text, term) {
     if (!excluded.test(text.slice(match.index + match[0].length))) return true;
   }
   return false;
+}
+function isReadOnlyRequest(text) {
+  if (['읽기 전용','읽기전용','검수만','검토만','수정 없이','변경 없이','변경하지 말','수정하지 말','수정하지 마','변경하지 마'].some(w=>containsTerm(text,w))) return true;
+  const mutation=['수정','고쳐','변경','구현','반영','업그레이드','업데이트','정리','제작','만들','생성','개선','설치','출력','배포','병합','추가','삭제','보완'].some(w=>containsTerm(text,w));
+  return !mutation && ['확인','살펴봐','살펴보','검수','검토','비교','점검','코드 리뷰','감사'].some(w=>containsTerm(text,w));
 }
 function judgeRequest(request, catalog) {
   const text = request.normalize('NFKC').toLowerCase();
@@ -76,6 +95,11 @@ function judgeRequest(request, catalog) {
     for (const term of terms) if (containsTerm(text, term)) record(id, term);
   }
   const byCategory = {web:'ui',learning:'lesson',content:'media',language:'media',games:'game',documents:'documents',system:'engineering'};
+  if (isReadOnlyRequest(text) && matches.size) record('audit','읽기 전용 요청');
+  // Specific focus phrases can establish a route even without a generic noun.
+  for (const f of pipelineFocus) {
+    for (const word of f.words) if (containsTerm(text,word) && (matches.has(f.id) || ['gfield-angle-marks','gfield-lecture-board','gfield-science-question-bank','science-lab-3d','geometry-construction-proof','astryx','21st','korean-humanizer','elevenlabs-tts','gfield-real-avatar-video'].includes(f.skill))) record(f.id,word,f.skill);
+  }
   for (const name of explicit) {
     const focus = pipelineFocus.find(f => f.skill === name);
     const owners = types.filter(t => t.skills.includes(name));
@@ -111,20 +135,29 @@ function buildPipeline(request, selected, matches) {
   // Keep source review before production and reports after their inputs are ready.
   return Object.keys(pipelineRules).filter(id => selected.includes(id)).map(id => {
     const task = pipelineTypes().find(t => t.id === id);
+    const readOnly = isReadOnlyRequest(text);
+    const sciencePaper = id === 'paper' && containsTerm(text,'과학') && ['문제은행','문항','시험지','학습지','유사문제'].some(w=>containsTerm(text,w));
     const avatarMode = id === 'media' && pipelineFocus.find(f => f.skill === 'gfield-real-avatar-video').words.some(w => containsTerm(text,w));
     const avatar = avatarMode ? avatarProductionModes(text) : {intro:false,steps:[],checks:[]};
-    const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)) && (!avatarMode || (f.skill !== 'elevenlabs-tts' && (f.skill !== 'docssam-board-presenter' || containsTerm(text,'판서')))));
+    const audio = id === 'media' && ['음성','녹음','내레이션','나레이션','tts','대본'].some(w=>containsTerm(text,w));
+    const focus = pipelineFocus.filter(f => f.id === id && f.words.some(w => containsTerm(text,w)) && (!avatarMode || !['elevenlabs-tts','docssam-board-presenter'].includes(f.skill)) && (!sciencePaper || f.skill!=='gfield-question-bank-build'));
+    const names = [...focus.map(f=>f.skill), ...(avatar.intro?['gfield-lecture-board']:[]), ...(sciencePaper?['gfield-science-question-bank']:[]), ...(matches.find(m=>m.id===id)?.skills||[]), ...task.skills];
+    const chosen = uniqueItems(names.filter(name=>!((avatarMode && ['elevenlabs-tts','docssam-board-presenter'].includes(name)) || (sciencePaper && name==='gfield-question-bank-build'))));
+    const safeSteps = readOnly ? ['읽기 전용 검토: 원본·현재 구현을 읽고 수정안/차이/재현 근거만 반환. 설치·생성·파일 쓰기·병합·배포는 하지 않는다.'] : [...task.steps,...focus.flatMap(f=>f.step?[f.step]:[]),...avatar.steps,
+      ...(audio&&!avatarMode&&!containsTerm(text,'elevenlabs')?['사용자가 제공한 원음·녹음 우선. 새 대사가 정말 필요하면 승인된 로컬 OmniVoice 경로와 음성 권한 확인; 외부 API 자동 선택 금지.']:[]),
+      ...(id==='ui'?['새 UI는 필요할 때 Hallmark, 기존 AI풍 개선은 Unslop. Astryx는 해당 프로젝트/요청에 맞을 때, 21st 외부 입력·생성은 인증과 비용·전송 범위 확인 후 사용.']:[]),
+      ...(id==='paper'?['실제 교재 원본과 시리즈별 디자인·판형·난이도를 먼저 대조. 방탈출은 이야기 도입과 원리·미션·힌트·검산, 미국 수학은 현지 교과 용어·예제/유제/연습/심화 및 과제 워크북.']:[])];
     return {...task,
-      skills:uniqueItems([...focus.map(f => f.skill), ...(avatar.intro ? ['docssam-board-presenter'] : []), ...(matches.find(m => m.id === id)?.skills || []), ...task.skills]),
-      steps:uniqueItems([...task.steps, ...focus.flatMap(f => f.step ? [f.step] : []), ...avatar.steps]),
-      checks:uniqueItems([...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : []), ...avatar.checks])
+      skills:chosen,
+      steps:uniqueItems(safeSteps),
+      checks:uniqueItems(readOnly?['읽은 원본·근거·재현 조건·미확인 사항 표시','변경 사항 없음 및 조사 범위 명시']:[...task.checks, ...printChecks(text, id), ...focus.flatMap(f => f.check ? [f.check] : []), ...avatar.checks, ...(audio&&!avatarMode?['원음/새 음성의 발음·누락·길이 및 실제 청취 확인; 유료 API 사용 여부 명시.']:[])])
     };
   });
 }
 
 function initPipeline() {
   const form = $('#intake-form'), input = $('#intake-request'), result = $('#intake-result');
-  const key = 'atlas-pipeline-tab-v1';
+  const key = 'atlas-pipeline-tab-v2';
   let state = {request:'', selected:[], checked:[]}, matches = [];
   try {
     const saved = JSON.parse(sessionStorage.getItem(key));
