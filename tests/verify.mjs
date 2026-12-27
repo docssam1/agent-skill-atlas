@@ -46,7 +46,7 @@ await check('preserved public records, references and Worker asset routes',async
  await page.locator('#device-filter').selectOption('windows-observed');assert.equal(await visible('#atlas-reference-results'),false);
  const history=JSON.parse((await fs.readFile(new URL('../atlas-history.js',import.meta.url),'utf8')).match(/const data=(.*?);root/)[1]);const crypto=await import('node:crypto');assert.equal(crypto.createHash('sha256').update(await fs.readFile(new URL('../references/previous-map-v9.html',import.meta.url))).digest('hex'),history.priorHtmlSha256);
  execFileSync(process.execPath,['build.mjs']);const worker=(await import('../dist/server/index.js')).default;
- for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/atlas-pipeline.js','/atlas-astryx.js','/references/astryx-20261108.md','/references/previous-map-v9.html']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
+ for(const path of ['/','/atlas-ui.css?v=20261108','/atlas-current.js','/atlas-ui.js','/atlas-history.js','/atlas-history-ui.js','/atlas-pipeline.js','/atlas-astryx.js','/references/astryx-20261108.md','/references/previous-map-v9.html','/references/current-workflows-20261227.md']){const res=await worker.fetch(new Request('https://example.test'+path));assert.equal(res.status,200);assert.ok((await res.text()).length>100);}
  assert.equal((await worker.fetch(new Request('https://example.test/.git/config'))).status,404);assert.equal((await worker.fetch(new Request('https://example.test/',{method:'POST'}))).status,405);
 });
 await check('Sites Astryx and GitHub angle-mark records open in the same catalog',async()=>{
@@ -100,6 +100,31 @@ await check('unknown work asks for a deliverable and allows a fresh manual decis
  await page.locator('#intake-request').fill('시험지를 고쳐 줘. 보고서는 제외');
  await page.locator('#intake-form button').click();
  assert.deepEqual(await page.locator('[data-route]:checked').evaluateAll(items=>items.map(e=>e.dataset.route)),['paper']);
+});
+await check('current skill cards, previous observations and actual source links',async()=>{
+ await page.goto(url+'/#library');
+ await page.locator('#search').fill('gfield-lecture-board');
+ await page.locator('.skill-card[data-skill="current-gfield-lecture-board"]').click();
+ const body=page.locator('#dialog-body');
+ assert.ok((await body.innerText()).includes('2026-12-27 현행 점검'));
+ assert.ok((await body.innerText()).includes('원문 판서'));
+ assert.equal(await body.getByRole('link',{name:'원본 스킬 문서'}).count(),1);
+ assert.equal(await page.locator('#skill-dialog').evaluate(e=>e.scrollWidth>e.clientWidth),false);
+ await page.keyboard.press('Escape');
+ await page.locator('#search').fill('astryx'); await page.locator('.skill-card[data-skill="current-astryx"]').click();
+ assert.ok((await page.locator('#dialog-body').innerText()).includes('현행 파일 확인'));
+ await page.keyboard.press('Escape');
+});
+await check('read-only audit and source-first audio route in browser',async()=>{
+ await page.goto(url);
+ await page.locator('#intake-request').fill('황소 시험지 상태 확인해줘');
+ await page.locator('#intake-form button').click();
+ assert.ok(await page.locator('[data-route="audit"]').isChecked());
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('읽기 전용 검토'));
+ await page.locator('#intake-request').fill('일반 음성 내레이션 제작');
+ await page.locator('#intake-form button').click();
+ assert.ok((await page.locator('.intake-stages').innerText()).includes('원음'));
+ assert.ok(!(await page.locator('.intake-stages').innerText()).includes('elevenlabs-tts'));
 });
 assert.deepEqual(errors,[]);
 console.log(JSON.stringify({date:new Date().toISOString().slice(0,10),checks,counts:current.counts(data.skills),macNames:57,windows:'unknown',consoleErrors:errors.length}));
