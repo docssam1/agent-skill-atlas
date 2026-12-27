@@ -50,7 +50,7 @@ PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs node tests/verify.mjs
 
 ## 실사 아바타 영상 제작
 
-- [gfield-real-avatar-video](skills/gfield-real-avatar-video/SKILL.md): 2026-12-23 승인된 순수 LTX 짧은 시험을 기반으로 한 로컬 제작·검수 절차. 원본 사진·음성·영상은 저장소에 보관하지 않습니다. 등록은 설치를 뜻하지 않습니다.
+- [gfield-real-avatar-video](skills/gfield-real-avatar-video/SKILL.md): 고급형 순수 LTX A2V와 승인된 LTX 인사 후 1초 페이드 아웃·판서 강의형을 구분한 로컬 제작·검수 절차. 빠른 얼굴 중심 TalkingHead-Mac Full 대안과 제작 실측 범위 포함. 원본 사진·음성·영상은 저장소에 보관하지 않습니다. 등록은 설치를 뜻하지 않습니다.
 - `node tests/avatar-route.mjs`로 전용 라우팅과 일반 TTS·판서 경로 보존을 검사합니다.
 
 ## GitHub 작업에서 호출
